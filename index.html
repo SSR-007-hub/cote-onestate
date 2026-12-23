@@ -103,6 +103,7 @@
 
 <div id="v-baremes" class="wrap page" hidden>
 <h1>Barèmes</h1><p class="lead">Comment les prix du site sont calculés.</p>
+<section id="commun" hidden></section>
 <section><h2>Ce qu’une pièce ajoute au prix</h2><p>Montant par pièce montée. Il s’ajoute au conseillé, au minimum et au maximum. Un véhicule a 8 emplacements.</p>
 <div class="scroll"><table class="pt"><thead><tr><th scope="col">Pièce</th><th scope="col">Éco</th><th scope="col">Premium</th><th scope="col">Moto</th></tr></thead><tbody id="ptab"></tbody></table></div></section>
 <section><h2>Le délai avant de revendre</h2><p>Après l’achat, un véhicule ne peut pas être revendu avant la fin de ce délai. Il dépend de sa rareté. Dans ton garage, le compte à rebours part de la date d’achat.</p><div id="wait"></div></section>
@@ -118,8 +119,12 @@
 <dialog id="edit" aria-labelledby="en"></dialog>
 <dialog id="bak" aria-labelledby="bn"><form method="dialog" class="ef"><h2 id="bn">Restaurer une sauvegarde</h2><p class="note">Colle ici le texte copié avec « Copier ma sauvegarde ». Ton garage actuel est gardé : les deux sont réunis.</p>
 <label for="b-t">Sauvegarde<textarea id="b-t" autocomplete="off" spellcheck="false"></textarea></label><p class="err" id="b-err" role="alert"></p><div class="acts"><button type="button" class="pri" id="b-ok">Restaurer</button><button class="ghost" value="no">Annuler</button></div></form></dialog>
+<dialog id="equipe" class="petit" aria-labelledby="tn"><form method="dialog" class="ef"><h2 id="tn">Modifier les prix</h2><p class="note">Il faut le code d’équipe, une seule fois sur cet appareil. Ton pseudo sera visible par tous à côté de tes changements : évite ton vrai nom.</p>
+<label for="t-par">Pseudo<input id="t-par" autocomplete="off" maxlength="20"></label><label for="t-code">Code d’équipe<input id="t-code" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="err" id="t-err" role="alert"></p><div class="acts"><button type="button" class="pri" id="t-ok">Valider</button><button class="ghost" value="no">Annuler</button></div></form></dialog>
+<dialog id="histo" class="petit" aria-labelledby="hn"></dialog>
 <div id="toast" role="status"></div>
 <script src="data.js"></script>
+<script src="equipe.js"></script>
 <script src="app.js"></script>
 <script src="appli.js"></script>
 </body></html>

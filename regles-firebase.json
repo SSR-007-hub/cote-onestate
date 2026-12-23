@@ -1,0 +1,120 @@
+{
+ "rules": {
+  ".read": false,
+  ".write": false,
+  "membres": {
+   "$uid": {
+    ".write": "auth != null && auth.uid === $uid && newData.isString() && newData.val() === root.child('prive/code').val()"
+   }
+  },
+  "prix": {
+   ".read": true,
+   "$id": {
+    ".write": "auth != null && root.child('prive/code').exists() && root.child('membres/' + auth.uid).val() === root.child('prive/code').val() && newData.exists()",
+    ".validate": "$id.matches(/^[a-z0-9_-]{1,60}$/) && newData.hasChildren(['par', 'u']) && (newData.hasChild('x') || newData.hasChild('c')) && newData.child('h').isString() && newData.parent().parent().child('histo').child($id).child(newData.child('h').val()).child('u').val() === newData.child('u').val()",
+    "c": {
+     ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000000"
+    },
+    "mx": {
+     ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20000000000"
+    },
+    "vit": {
+     ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+    },
+    "pui": {
+     ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+    },
+    "acc": {
+     ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+    },
+    "man": {
+     ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+    },
+    "fre": {
+     ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+    },
+    "x": {
+     ".validate": "newData.val() === true"
+    },
+    "neuf": {
+     ".validate": "newData.val() === 1"
+    },
+    "nom": {
+     ".validate": "newData.isString() && newData.val().length <= 40"
+    },
+    "r": {
+     ".validate": "newData.isString() && newData.val().length <= 20"
+    },
+    "t": {
+     ".validate": "newData.val() === 1 || newData.val() === 2 || newData.val() === 3"
+    },
+    "par": {
+     ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20"
+    },
+    "u": {
+     ".validate": "newData.val() === now"
+    },
+    "$autre": {
+     ".validate": "false"
+    },
+    "h": {
+     ".validate": "newData.val().length <= 30"
+    }
+   }
+  },
+  "histo": {
+   "$id": {
+    ".read": true,
+    "$h": {
+     ".write": "auth != null && root.child('prive/code').exists() && root.child('membres/' + auth.uid).val() === root.child('prive/code').val() && newData.exists() && !data.exists()",
+     ".validate": "$id.matches(/^[a-z0-9_-]{1,60}$/) && newData.hasChildren(['par', 'u']) && (newData.hasChild('x') || newData.hasChild('c')) && newData.parent().parent().parent().child('prix').child($id).child('h').val() === $h",
+     "c": {
+      ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000000"
+     },
+     "mx": {
+      ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20000000000"
+     },
+     "vit": {
+      ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+     },
+     "pui": {
+      ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+     },
+     "acc": {
+      ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+     },
+     "man": {
+      ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+     },
+     "fre": {
+      ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+     },
+     "x": {
+      ".validate": "newData.val() === true"
+     },
+     "neuf": {
+      ".validate": "newData.val() === 1"
+     },
+     "nom": {
+      ".validate": "newData.isString() && newData.val().length <= 40"
+     },
+     "r": {
+      ".validate": "newData.isString() && newData.val().length <= 20"
+     },
+     "t": {
+      ".validate": "newData.val() === 1 || newData.val() === 2 || newData.val() === 3"
+     },
+     "par": {
+      ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20"
+     },
+     "u": {
+      ".validate": "newData.val() === now"
+     },
+     "$autre": {
+      ".validate": "false"
+     }
+    }
+   }
+  }
+ }
+}

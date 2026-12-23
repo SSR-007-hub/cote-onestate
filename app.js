@@ -80,16 +80,19 @@ const mirror = (key, changed) => {
 };
 const G = mirror(GKEY, () => { badges(); if (!$('gar').contains(document.activeElement) && !cur?.g) garage() });
 const H = mirror('cote-onestate-favoris', () => { filters(); list() });
-const E = mirror('cote-onestate-fiches', () => refresh());
+const TEAM = window.EQUIPE, L0 = mirror('cote-onestate-fiches', () => TEAM || refresh()); // corrections faites sur cet appareil
+const E = TEAM ? {items:{}, all:{}, ...load('cote-onestate-commun')} : L0; // corrections communes, si le site a une base
+
+let share, join, panel; // partie commune, définie plus bas
 
 /* ---------- véhicules : relevés du site, corrigés ou complétés à la main ---------- */
 const clean = s => String(s ?? '').replace(/[^\p{L}\p{N} .\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 const compose = () => {
   cars.length = 0; for (const o of [byId, bySlug]) for (const k in o) delete o[k];
   const stats = (e, o) => Object.fromEntries(Object.keys(STATS).map(k => [k, num(e[k]) || o[k] || 0]));
-  for (const o of ORIG) { const e = E.items[o.id], c = num(e?.c) || o.c, min = c === o.c ? o.min : Math.round(c / 3); cars.push(e ? {...o, ...stats(e, o), c, min, max:num(e.mx) || Math.round(min * o.max / o.min), vieux:0, maj:e.u} : o) }
+  for (const o of ORIG) { const e = E.items[o.id], c = num(e?.c) || o.c, min = c === o.c ? o.min : Math.round(c / 3); cars.push(e ? {...o, ...stats(e, o), c, min, max:num(e.mx) || Math.round(min * o.max / o.min), vieux:0, maj:e.u, par:clean(e.par)} : o) }
   for (const [id, e] of Object.entries(E.items)) { const nom = clean(e.nom), min = Math.round(num(e.c) / 3); if (ORIGID[id] || !e.neuf || !nom || !min || !R[e.r]) continue;
-    const t = [1,2,3].includes(+e.t) ? +e.t : 2; cars.push({id, nom, r:e.r, t, cl:t === 1 ? 'Eco' : 'Top', rep:0, niv:7, c:num(e.c), min, max:num(e.mx) || min * MULT[e.r], ...stats(e, {}), br:brand(nom), neuf:1, maj:e.u}) }
+    const t = [1,2,3].includes(+e.t) ? +e.t : 2; cars.push({id, nom, r:e.r, t, cl:t === 1 ? 'Eco' : 'Top', rep:0, niv:7, c:num(e.c), min, max:num(e.mx) || min * MULT[e.r], ...stats(e, {}), br:brand(nom), neuf:1, maj:e.u, par:clean(e.par)}) }
   const top = Object.fromEntries(Object.keys(STATS).map(k => [k, Math.max(...cars.map(v => v[k]))]));
   for (const v of cars) { byId[v.id] = v; bySlug[slug(v)] = v; v.note = Math.round(Object.keys(STATS).reduce((t, k) => t + v[k] / top[k], 0) / 5 * 100);
     v.w = plain(v.nom).split(' '); v.al = plain(`${MARQUES[v.br] || ''} ${MODELES[v.id] || ''}`).split(' ').filter(Boolean) }
@@ -255,7 +258,7 @@ const open = (v, g) => {
 <div class="id"><b class="chip">${R[v.r]}${v.nom === 'Mathilde SR600' ? ' / Mystère' : ''}</b><span>${T[v.t]}, ${v.br}</span></div>
 <div class="pp" id="d-pp" aria-live="polite"></div>
 <p class="wait" id="d-wait"></p>
-${v.vieux ? '<p class="note">Relevé entre décembre 2025 et février 2026 : prix et statistiques à revérifier en jeu.</p>' : v.maj ? `<p class="note">${v.neuf ? 'Ajouté' : 'Corrigé'} le ${new Date(v.maj).toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'})}.</p>` : ''}${g ? '' : '<div class="ed"><button class="ghost" id="d-ed">Corriger cette fiche</button></div>'}</div>
+${v.vieux ? '<p class="note">Relevé entre décembre 2025 et février 2026 : prix et statistiques à revérifier en jeu.</p>' : v.maj ? `<p class="note">${v.neuf ? 'Ajouté' : 'Corrigé'} le ${new Date(v.maj).toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'})}${v.par ? ` par ${v.par}` : ''}.</p>` : ''}${g ? '' : `<div class="ed acts"><button class="ghost" id="d-ed">Corriger cette fiche</button>${TEAM && E.all[v.id] ? `<button class="ghost" data-hist="${v.id}">Historique</button>` : ''}</div>`}</div>
 <div class="dr">
 <section><h3>Pièces montées</h3><p>Choisis une couleur, puis touche les emplacements.</p>
 <div id="d-parts">${picker(v)}</div></section>
@@ -444,9 +447,10 @@ const strip = () => {
 /* ---------- corriger une fiche, ajouter un véhicule ---------- */
 const W = $('edit');
 const editor = v => {
+  if (TEAM && !team.me) return join(() => editor(v));
   const o = v && ORIGID[v.id], fld = (k, t, x) => `<label for="e-${k}">${t}<input id="e-${k}" inputmode="numeric" autocomplete="off" value="${x ? f(x) : ''}" placeholder="0"></label>`;
   W.dataset.id = v?.id || ''; W.style = v ? col(v.r) : '';
-  W.innerHTML = `<form method="dialog" class="ef"><h2 id="en">${v ? `Corriger ${v.nom}` : 'Ajouter un véhicule'}</h2><p class="note">Recopie ce qu’affiche l’écran de vente du jeu, sans pièces montées.</p>
+  W.innerHTML = `<form method="dialog" class="ef"><h2 id="en">${v ? `Corriger ${v.nom}` : 'Ajouter un véhicule'}</h2><p class="note">Recopie ce qu’affiche l’écran de vente du jeu, sans pièces montées.${TEAM ? ' Tout le monde verra le changement.' : ''}</p>
 ${v ? '' : `<label for="e-nom">Nom<input id="e-nom" autocomplete="off" maxlength="40" placeholder="Luxor Hayai"></label><div class="f3"><label for="e-r">Rareté<select id="e-r">${Object.keys(R).reverse().map(k => `<option value="${k}">${R[k]}</option>`).join('')}</select></label><label for="e-t">Catégorie<select id="e-t"><option value="2">Premium</option><option value="1">Éco</option><option value="3">Moto</option></select></label></div>`}
 <div class="f3">${fld('c', 'Prix conseillé', v?.c)}${fld('mx', 'Prix maximum', v && E.items[v.id]?.mx ? v.max : 0)}</div><p class="note" id="e-live"></p>
 <fieldset><legend>Statistiques${v ? '' : ', si tu les as'}</legend><div class="f3">${Object.entries(STATS).map(([k, t]) => fld(k, t, v?.[k])).join('')}</div></fieldset>
@@ -457,15 +461,22 @@ ${v ? '' : `<label for="e-nom">Nom<input id="e-nom" autocomplete="off" maxlength
 const live = () => { const c = num($('e-c').value), v = byId[W.dataset.id], min = Math.round(c / 3), k = v ? v.max / v.min : MULT[$('e-r').value];
   $('e-mx').placeholder = c ? f(min * k) : '0'; $('e-live').textContent = c ? `Minimum ${f(min)}, au x2 ${f(min * BONUS)}. Laisse le maximum vide s’il est de ${f(min * k)}.` : 'Le minimum, le x2 et le maximum habituel se calculent tout seuls.' };
 W.addEventListener('input', live); W.addEventListener('focusout', e => { if (e.target.matches('[inputmode]')) e.target.value = val(e.target.value) });
-W.addEventListener('click', e => {
+W.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (e.target === W) return W.close(); if (!b || b.value === 'no') return; e.preventDefault();
   let id = W.dataset.id; const v = byId[id], was = id && E.items[id] ? structuredClone(E.items[id]) : null;
   const after = (msg, back) => { W.close(); refresh(); if (cur) { if (byId[id]) open(byId[id]); else F.close() } toast(msg, 'Annuler', () => { back(); refresh(); if (cur && byId[cur.v.id]) open(byId[cur.v.id]); else if (cur) F.close() }) };
+  if (TEAM && ['ok', 'back'].includes(b.value)) {
+    const put = async (d, msg) => { b.disabled = true; $('e-err').textContent = ''; const no = await share(id, d); b.disabled = false; if (no) { $('e-err').textContent = no; return false }
+      after(msg, async () => { const no = await share(id, was); if (no) toast(no) }); return true };
+    if (b.value === 'back') return put(null, ORIGID[id] ? 'Valeurs d’origine remises pour tout le monde' : 'Véhicule supprimé pour tout le monde');
+    b.put = put;
+  }
   if (b.value === 'back') { E.drop(id); return after(ORIGID[id] ? 'Valeurs d’origine remises' : 'Véhicule supprimé', () => E.set(id, was)) }
   const c = num($('e-c').value), nom = v ? v.nom : clean($('e-nom').value), bad = m => { $('e-err').textContent = m };
   if (nom.length < 2) return bad('Entre le nom du véhicule.'); if (c < 3) return bad('Entre le prix de vente conseillé.');
   if (!v) { id = plain(nom).replace(/ /g, '-').replace(/[^a-z0-9.\-]/g, ''); if (byId[id]) return bad(`${byId[id].nom} est déjà sur le site.`) }
   const d = {c:String(c)}; if (num($('e-mx').value)) d.mx = String(num($('e-mx').value)); for (const k in STATS) { const x = num($('e-' + k).value); if (x) d[k] = x } if (!ORIGID[id]) Object.assign(d, {neuf:1, nom, r:v ? v.r : $('e-r').value, t:v ? v.t : +$('e-t').value});
+  if (TEAM) { if (await b.put(d, v ? `${nom} corrigé pour tout le monde` : `${nom} ajouté pour tout le monde`) && !v && byId[id]) go(slug(byId[id])); return }
   E.set(id, d); after(v ? `${nom} corrigé` : `${nom} ajouté`, () => was ? E.set(id, was) : E.drop(id)); if (!v) go(slug(byId[id]));
 });
 W.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); $('e-ok').click() } });
@@ -499,7 +510,7 @@ $('s-budget').addEventListener('click', e => { const b = e.target.closest('butto
   if (d.o) S.bu.o = d.o; else if (d.m) S.bu.m = d.m; else if (d.b) { S.bu.b = f(+d.b); $('bu-b').value = S.bu.b } else if ('more' in d) more += 20; else return; save(); budget() });
 
 /* ---------- sauvegarde : pour passer son garage d'un appareil ou d'un site à l'autre ---------- */
-const ALL = {garage:G, favoris:H, fiches:E};
+const ALL = {garage:G, favoris:H, fiches:L0};
 $('b-out').addEventListener('click', async () => {
   const t = JSON.stringify({cote:1, ...Object.fromEntries(Object.entries(ALL).map(([n, M]) => [n, M.items]))});
   try { await navigator.clipboard.writeText(t); toast('Sauvegarde copiée. Colle-la dans une note ou sur l’autre site.') }
@@ -513,6 +524,74 @@ $('b-ok').addEventListener('click', () => {
 });
 
 /* ---------- compte : garage et favoris privés, corrections visibles par tous ---------- */
+const team = {me:null, live:false};
+if (TEAM) {
+  const AKEY = 'cote-onestate-equipe'; let A = load(AKEY), src = null, then = null;
+  team.me = A.ok ? A.par : null;
+  const keep = () => { try { localStorage.setItem(AKEY, JSON.stringify(A)) } catch {} };
+  const key = id => id.replace(/\./g, '_'), url = (p, q = '') => `${TEAM.base}/${p}.json${TEAM.q || '?'}${q}`, day = u => new Date(u).toLocaleString('fr-FR', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+  const send = async (u, o) => { const r = await fetch(u, {...o, signal:AbortSignal.timeout(12000)}), d = await r.json().catch(() => null); if (!r.ok) throw Object.assign(Error(), {code:r.status, d}); return d };
+  const NET = 'Pas de réponse du serveur. Rien n’a été enregistré : vérifie ta connexion et réessaie.';
+  // identité anonyme : créée une fois, au moment de taper le code d'équipe
+  const token = async () => {
+    if (A.id && A.end > Date.now() + 6e4) return A.id;
+    if (A.re) try { const d = await send(TEAM.jeton + TEAM.cle, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`grant_type=refresh_token&refresh_token=${encodeURIComponent(A.re)}`}); Object.assign(A, {id:d.id_token, re:d.refresh_token, uid:d.user_id, end:Date.now() + d.expires_in * 1e3}); keep(); return A.id }
+      catch (e) { if (e.code !== 400) throw e; A = {par:A.par}; team.me = null; keep() }
+    const d = await send(TEAM.compte + TEAM.cle, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{"returnSecureToken":true}'});
+    Object.assign(A, {id:d.idToken, re:d.refreshToken, uid:d.localId, end:Date.now() + d.expiresIn * 1e3}); keep(); return A.id;
+  };
+  const enter = async (par, code) => {
+    try { const t = await token(); await send(url('membres/' + A.uid, 'auth=' + t), {method:'PUT', body:JSON.stringify(code)}); Object.assign(A, {ok:1, par}); team.me = par; keep(); return '' }
+    catch (e) { return e.code === 401 || e.code === 403 ? 'Ce code n’est pas le bon.' : e.code ? 'Le serveur a refusé la connexion. Réessaie dans un moment.' : NET }
+  };
+  const take = all => { E.all = {}; E.items = {};
+    for (const [k, e] of Object.entries(all || {})) { const id = k.replace(/_/g, '.'); if (!/^[a-z0-9.\-]{1,60}$/.test(id) || !e || typeof e !== 'object') continue; E.all[id] = e; if (!e.x) E.items[id] = e }
+    try { localStorage.setItem('cote-onestate-commun', JSON.stringify({items:E.items, all:E.all})) } catch {} };
+  const pull = async () => { try { const was = JSON.stringify(E.all), d = await send(url('prix'), {}); team.live = true; take(d); if (JSON.stringify(E.all) !== was) { refresh(); if (cur && !cur.g && !F.contains(document.activeElement?.closest('input'))) byId[cur.v.id] ? open(byId[cur.v.id]) : F.close() } } catch { team.live = false } panel() };
+  // enregistre pour tous : la valeur et sa ligne d'historique partent ensemble. d vide = retour à l'origine
+  share = async (id, d) => {
+    if (!team.me) return 'Entre d’abord le code d’équipe.';
+    try {
+      const t = await token(), h = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), row = {par:A.par, u:{'.sv':'timestamp'}};
+      if (d) { for (const k of ['c', 'mx', ...Object.keys(STATS)]) if (num(d[k])) row[k] = num(d[k]); if (d.neuf) Object.assign(row, {neuf:1, nom:clean(d.nom), r:d.r, t:+d.t}) }
+      else { row.x = true; const v = byId[id]; if (v) row.nom = v.nom }
+      await send(url('', 'auth=' + t), {method:'PATCH', body:JSON.stringify({[`prix/${key(id)}`]:{...row, h}, [`histo/${key(id)}/${h}`]:row})});
+      await pull(); return '';
+    } catch (e) { if (e.code === 401 || e.code === 403) { try { await send(url('membres/' + A.uid, 'auth=' + A.id), {}) } catch {} A.ok = 0; team.me = null; keep(); panel(); return 'Modification refusée. Le code d’équipe a peut-être changé : ferme cette fenêtre et entre le nouveau.' }
+      return e.code ? 'Ces valeurs ont été refusées. Vérifie les chiffres.' : NET }
+  };
+  const Q = $('equipe');
+  join = cb => { then = cb; $('t-par').value = A.par || ''; $('t-code').value = ''; $('t-err').textContent = ''; Q.showModal(); (A.par ? $('t-code') : $('t-par')).focus() };
+  const ok = async () => { const par = clean($('t-par').value).slice(0, 20), code = $('t-code').value.trim(), b = $('t-ok');
+    if (par.length < 2) return $('t-err').textContent = 'Choisis un pseudo d’au moins 2 lettres.'; if (!code) return $('t-err').textContent = 'Entre le code d’équipe.';
+    b.disabled = true; $('t-err').textContent = ''; const no = await enter(par, code); b.disabled = false; if (no) return $('t-err').textContent = no;
+    Q.close(); panel(); toast(`Tu peux modifier les prix, ${par}`); then?.(); then = null };
+  $('t-ok').addEventListener('click', ok); Q.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); ok() } });
+  // historique d'une fiche
+  const J = $('histo'), what = e => e.x ? (e.neuf || !e.nom ? 'Retiré' : 'Valeurs d’origine') : `Conseillé ${f(num(e.c))}`;
+  const history = async id => {
+    const nom = byId[id]?.nom || clean(E.all[id]?.nom) || id; J.innerHTML = `<div class="ef"><h2 id="hn">${nom}</h2><p class="note">Chargement de l’historique…</p></div>`; if (!J.open) J.showModal();
+    let rows; try { rows = Object.values(await send(url('histo/' + key(id)), {}) || {}).sort((a, b) => b.u - a.u).slice(0, 40) } catch { rows = null }
+    J.innerHTML = `<div class="ef"><h2 id="hn">${nom}</h2>${rows ? `<ul class="hl">${rows.map((e, i) => `<li><span><b>${e.x ? ORIGID[id] ? 'Valeurs d’origine' : 'Véhicule supprimé' : what(e)}</b><small>${clean(e.par)}, ${day(num(e.u))}</small></span>${i ? `<button class="ghost" data-i="${i}">Remettre</button>` : '<small>En cours</small>'}</li>`).join('')}</ul>${ORIGID[id] && !rows[0]?.x ? '<button class="ghost" data-i="o">Remettre les valeurs d’origine</button>' : ''}` : `<p>${'Historique indisponible sans connexion.'}</p>`}<p class="err" id="h-err" role="alert"></p><button class="pri" data-i="x">Fermer</button></div>`;
+    J.onclick = async e => { const b = e.target.closest('button'); if (e.target === J || b?.dataset.i === 'x') return J.close(); if (!b) return;
+      if (!team.me) { J.close(); return join(() => history(id)) }
+      const row = b.dataset.i === 'o' ? null : rows[+b.dataset.i]; b.disabled = true; const no = await share(id, row && !row.x ? row : null); if (no) { b.disabled = false; return $('h-err').textContent = no } J.close(); toast(`${nom} : changement fait pour tout le monde`) };
+  };
+  panel = () => {
+    const L = Object.entries(E.all).sort((a, b) => num(b[1].u) - num(a[1].u)).slice(0, 12), old = Object.keys(L0.items).length; $('commun').hidden = false;
+    $('commun').innerHTML = `<h2>Prix partagés</h2><p>Une correction faite ici est visible par tous ceux qui ont le site. Il faut le code d’équipe pour modifier. Ton pseudo apparaît à côté de tes changements.</p>
+<p class="note">${team.live ? 'Prix à jour.' : 'Pas de connexion aux prix partagés : ce sont les derniers prix reçus sur cet appareil.'} ${team.me ? `Tu modifies sous le pseudo ${team.me}.` : ''}</p>
+<div class="acts"><button class="${team.me ? 'ghost' : 'pri'}" data-join>${team.me ? 'Changer de pseudo' : 'Entrer le code d’équipe'}</button><button class="ghost" data-new>Ajouter un véhicule</button>${old ? `<button class="ghost" data-old>Partager mes ${old > 1 ? `${old} anciennes corrections` : 'anciennes corrections'}</button>` : ''}</div>
+<h3>Derniers changements</h3>${L.length ? `<ul class="hl">${L.map(([id, e]) => `<li><span><b>${byId[id]?.nom || clean(e.nom) || id}</b><small>${e.x ? ORIGID[id] ? 'Valeurs d’origine' : 'Supprimé' : what(e)}, ${clean(e.par)}, ${day(num(e.u))}</small></span><button class="ghost" data-hist="${id}">Historique</button></li>`).join('')}</ul>` : '<p>Personne n’a encore modifié de prix.</p>'}`;
+  };
+  document.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if ('join' in d) join(); else if (d.hist) history(d.hist);
+    else if ('old' in d) { if (!team.me) return join(); b.disabled = true; let n = 0, no = ''; for (const [id, it] of Object.entries(L0.items)) { if ((E.all[id]?.u || 0) > (it.u || 0)) { L0.drop(id); continue } no = await share(id, it); if (no) break; L0.drop(id); n++ } panel(); toast(no || `${pl(n, 'correction')} partagée${n > 1 ? 's' : ''}`) } });
+  // prix en direct quand l'appli est ouverte
+  const watch = () => { src?.close(); src = null; if (document.hidden) return; pull(); src = new EventSource(url('prix')); let first = true, w;
+    for (const n of ['put', 'patch']) src.addEventListener(n, () => { if (first) return first = false; clearTimeout(w); w = setTimeout(pull, 150) }) };
+  team.start = () => { panel(); watch(); document.addEventListener('visibilitychange', watch); addEventListener('online', watch) };
+}
 const say = t => { $('g-sync').textContent = t };
 const connect = async () => {
   const here = 'Ton garage est enregistré sur cet appareil seulement.', edit = on => document.body.classList.toggle('may', on);
@@ -558,7 +637,7 @@ document.addEventListener('keydown', e => { if (e.key === '/' && !e.target.match
 setInterval(() => { if (view === 'garage' && !cur && !$('gar').contains(document.activeElement)) garage(); else if (cur?.g) $$('#d-wait span')[0].innerHTML = waitTxt(C()); strip() }, 3e4);
 S.of = {...D0.of, ...S.of}; S.bu = {...D0.bu, ...S.bu}; $('bu-b').value = S.bu.b; $('bu-k').value = S.bu.k; $('bu-n').checked = S.bu.n;
 const refresh = () => { compose(); records(); hero(Object.keys(recs)[0]); brands(); names(); rules(); filters(); list(); cmp(); badges(); if (!$('gar').contains(document.activeElement)) garage(); if (base === 'offre') offer(); if (base === 'budget') budget() };
-refresh(); route(); connect();
+refresh(); route(); connect(); team.start?.();
 $('nav').addEventListener('click', e => { const a = e.target.closest('a'); if (a && a.dataset.v === view && !F.open) scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}) });
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({S, y: scrollY}));
 hot?.ready?.(d => { if (d?.S) { S = {...S, ...d.S}; filters(); list(); badges(); if (view === 'comparer') cmp(); if (d.y && !F.open) scrollTo(0, d.y) } });

@@ -12,4 +12,7 @@ Site : https://ssr-007-hub.github.io/cote-onestate/
 - `appli.js` et `sw.js` : installation sur l'écran d'accueil et fonctionnement sans connexion
 - `img/` : les photos des véhicules
 
-Le garage, les favoris et les corrections restent sur l'appareil de chaque visiteur.
+- `equipe.js` : l'adresse de la base commune (valeurs publiques)
+- `regles-firebase.json` : les règles de sécurité de la base
+
+Les corrections de prix sont partagées entre tous, avec un code d'équipe pour modifier. Le garage et les favoris restent sur l'appareil de chacun.
