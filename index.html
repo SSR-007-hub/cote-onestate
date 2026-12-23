@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cote auto OneState</title>
+<meta name="description" content="Prix des véhicules de OneState RP, avec ou sans pièces : marge, offres, budget et garage. Page de joueur, non officielle.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Cote auto">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head><body>
+
+<header class="top"><div class="wrap">
+<a class="mark" href="#catalogue">Cote auto OneState</a>
+<nav class="nav" id="nav" aria-label="Pages">
+<a href="#catalogue" data-v="catalogue"><svg viewBox="0 0 24 24"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/></svg>Catalogue</a>
+<a href="#offre" data-v="acheter"><svg viewBox="0 0 24 24"><path d="M4 4h8l8.5 8.5-7.5 7.5L4 11.5z"/><circle cx="8.3" cy="8.3" r="1.4"/></svg>Acheter</a>
+<a href="#comparer" data-v="comparer"><svg viewBox="0 0 24 24"><path d="M5 20V9M12 20V4M19 20v-7"/></svg>Comparer<b id="n-cmp"></b></a>
+<a href="#garage" data-v="garage"><svg viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10"/></svg>Garage<b id="n-gar"></b></a>
+<a href="#baremes" data-v="baremes"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M8 16v4"/></svg>Barèmes</a>
+</nav></div></header>
+
+<main>
+<div id="v-catalogue">
+<div class="inst" id="inst" hidden><p id="inst-t"></p><button class="ghost" id="inst-ok" hidden>Installer</button><button id="inst-x" aria-label="Masquer ce message">Masquer</button></div>
+<a class="strip" id="strip" href="#garage" hidden></a>
+<section class="hero" id="hero" aria-label="Records du catalogue"><div class="wrap">
+<div class="htxt"><h1>Combien vaut ta voiture ?</h1><p>Tape son nom et ses pièces.</p>
+<div class="hs"><label class="srch" for="h-q"><span class="vh">Nom du véhicule et ses pièces</span><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="h-q" type="search" role="combobox" aria-expanded="false" aria-controls="h-sug" placeholder="chateu full rouge" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="hsug" id="h-sug" hidden></div></div></div>
+<button class="hcar" id="hcar"></button>
+</div><div class="hfl"><div class="hrec wrap" id="hrec"></div></div></section>
+
+<div class="wrap cat">
+<aside class="filt" id="filt" aria-label="Filtres">
+<div class="fh"><h2>Filtres</h2><button id="f-close" class="ghost">Fermer</button></div>
+<div class="opts" id="f-f"></div>
+<fieldset><legend>Rareté</legend><div class="opts" id="f-r"></div></fieldset>
+<fieldset><legend>Catégorie</legend><div class="opts" id="f-t"></div></fieldset>
+<label for="f-br">Marque<select id="f-br"></select></label>
+<fieldset><legend id="f-pl">Prix</legend><div class="two"><label for="f-min">De<input id="f-min" inputmode="numeric" placeholder="0" autocomplete="off"></label><label for="f-max">À<input id="f-max" inputmode="numeric" placeholder="Sans limite" autocomplete="off"></label></div></fieldset>
+<label for="f-vit">Vitesse max d’au moins <output id="f-vo"></output><input id="f-vit" type="range" min="0" max="350" step="10"></label>
+<div class="ff"><button id="f-reset" class="ghost">Tout effacer</button><button id="f-ok" class="pri"></button></div>
+</aside>
+<section class="res" aria-label="Véhicules">
+<div class="bar">
+<div class="b1"><label class="srch" for="q"><span class="vh">Rechercher un véhicule</span><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Filtrer par nom" autocomplete="off"></label>
+<button id="f-open" class="ghost">Filtres<b id="f-n"></b></button></div>
+<div class="b2">
+<label class="sl" for="base"><span>Prix affiché</span><select id="base"><option value="c">Conseillé</option><option value="x2">Au x2</option><option value="min">Minimum</option><option value="max">Maximum</option></select></label>
+<label class="sl" for="sort"><span>Trier par</span><select id="sort"><option value="cd">Prix décroissant</option><option value="ca">Prix croissant</option><option value="vit">Vitesse max</option><option value="pui">Puissance</option><option value="acc">Accélération</option><option value="man">Maniabilité</option><option value="fre">Freinage</option><option value="note">Note générale</option><option value="nom">Nom</option></select></label></div>
+</div>
+<div class="qr" id="qr" role="group" aria-label="Filtres rapides"></div>
+<div class="cnt"><p id="count" aria-live="polite"></p><div class="seg" id="view" role="group" aria-label="Affichage"><button data-v="g" aria-label="Grille"><svg viewBox="0 0 24 24"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/></svg></button><button data-v="l" aria-label="Liste"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></div>
+<div id="grid"></div>
+</section>
+</div>
+</div>
+
+<div id="v-acheter" class="wrap page" hidden>
+<div class="seg sub" role="group" aria-label="Outil d’achat"><button data-go="offre">Vérifier une offre</button><button data-go="budget">Mon budget</button></div>
+
+<div id="s-offre">
+<h1>Vérifier une offre</h1><p class="lead">On te propose une voiture ? Vois si tu peux la revendre avec un bénéfice, et jusqu’où monter.</p>
+<div class="of"><div class="ofa">
+<label for="of-q">Véhicule, ou l’annonce entière<input id="of-q" type="search" placeholder="chateu 4 rouge 2 or ss 95m" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<div class="sug" id="of-sug"></div>
+<div id="of-car"></div>
+<div class="f3"><label for="of-p">Prix demandé<input id="of-p" inputmode="numeric" autocomplete="off" placeholder="0"></label><label for="of-t">Marge voulue (%)<input id="of-t" inputmode="numeric" autocomplete="off" placeholder="0"></label></div>
+</div>
+<section class="ofr" id="of-res" aria-live="polite" aria-label="Résultat"></section>
+<div class="ofb"><h2>Pièces montées</h2><p>Choisis une couleur, puis touche les emplacements.</p><div id="of-parts"></div></div>
+</div></div>
+
+<div id="s-budget" hidden>
+<h1>Que faire de mon budget</h1><p class="lead">Au x2, toute voiture achetée au minimum rapporte 20 %. Ce qui change, c’est le montant gagné et le délai avant de revendre.</p>
+<div class="bu"><label for="bu-b">Mon budget<input id="bu-b" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+<label for="bu-k">Véhicules en même temps<select id="bu-k"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option></select></label>
+<div><span class="lb">Je cherche le plus gros</span><div class="seg" id="bu-o" role="group" aria-label="Objectif"><button data-o="j">Gain par jour</button><button data-o="t">Gain total</button></div></div>
+<div><span class="lb">Je revends</span><div class="seg" id="bu-m" role="group" aria-label="Prix de revente"><button data-m="x2">Au x2</button><button data-m="c">Au conseillé</button></div></div></div>
+<label class="ck" for="bu-n"><input type="checkbox" id="bu-n">J’ai au moins 10 de notoriété</label>
+<div id="bu-res"></div>
+</div>
+</div>
+
+<div id="v-comparer" class="wrap page" hidden>
+<h1>Comparer</h1><p class="lead">Jusqu’à quatre véhicules côte à côte. Le prix le plus bas et la meilleure statistique de chaque ligne sont en gras.</p>
+<div class="add"><label for="c-add">Ajouter un véhicule<input id="c-add" list="noms" placeholder="Nom du véhicule" autocomplete="off"></label><label for="c-p">Pièces<select id="c-p"></select></label><button id="c-clear" class="ghost">Vider</button></div>
+<datalist id="noms"></datalist>
+<div class="scroll" id="cmp" tabindex="0" aria-label="Tableau comparatif"></div>
+</div>
+
+<div id="v-garage" class="wrap page" hidden>
+<div class="seg sub" role="group" aria-label="Pages du garage"><button data-go="garage">Mon garage</button><button data-go="bilan">Bilan des ventes</button></div>
+<div id="s-garage"><h1>Mon garage</h1><p class="lead">Les véhicules que tu as achetés, ce qu’ils valent avec leurs pièces et ce que tu as gagné.</p>
+<div id="gar"></div></div>
+<div id="s-bilan" hidden><h1>Bilan des ventes</h1><p class="lead">Ce que tes ventes t’ont rapporté, une fois le prix d’achat et les pièces retirés.</p>
+<div class="seg per" id="bi-p" role="group" aria-label="Période"><button data-d="7">7 jours</button><button data-d="30">30 jours</button><button data-d="0">Tout</button></div>
+<div id="bil"></div></div><div class="bk"><p class="note" id="g-sync"></p><div class="acts"><button class="ghost" id="b-out">Copier ma sauvegarde</button><button class="ghost" id="b-in">Restaurer</button></div></div>
+</div>
+
+<div id="v-baremes" class="wrap page" hidden>
+<h1>Barèmes</h1><p class="lead">Comment les prix du site sont calculés.</p>
+<section><h2>Ce qu’une pièce ajoute au prix</h2><p>Montant par pièce montée. Il s’ajoute au conseillé, au minimum et au maximum. Un véhicule a 8 emplacements.</p>
+<div class="scroll"><table class="pt"><thead><tr><th scope="col">Pièce</th><th scope="col">Éco</th><th scope="col">Premium</th><th scope="col">Moto</th></tr></thead><tbody id="ptab"></tbody></table></div></section>
+<section><h2>Le délai avant de revendre</h2><p>Après l’achat, un véhicule ne peut pas être revendu avant la fin de ce délai. Il dépend de sa rareté. Dans ton garage, le compte à rebours part de la date d’achat.</p><div id="wait"></div></section>
+<section class="duo"><div><h2>Le prix au x2</h2><p>Au x2, un véhicule se vend 20 % de plus que son prix minimum, pièces comprises. C’est le montant « Au x2 » de chaque fiche.</p></div>
+<div><h2>Le prix conseillé</h2><p>Sans pièces, il vaut toujours 3 fois le minimum, sur les <span class="nb"></span> véhicules relevés.</p></div></section>
+<section><h2>Le maximum dépend de la rareté</h2><p>Multiple du prix minimum, sans pièces. C’est une limite de saisie : rien ne dit qu’un joueur paiera ce prix.</p><div id="mult"></div></section>
+<section><h2>D’où viennent les chiffres</h2><p>Prix et statistiques : captures du marché automobile, de décembre 2025 à décembre 2026. Valeur des pièces et délais de revente : barèmes de joueurs reçus en décembre 2026. Les prix ont pu changer depuis. <span id="vieux"></span></p></section>
+</div>
+</main>
+<footer class="wrap">Page de joueur, non officielle. <span class="nb"></span> véhicules relevés.</footer>
+
+<dialog id="fiche" aria-labelledby="fn"></dialog>
+<dialog id="edit" aria-labelledby="en"></dialog>
+<dialog id="bak" aria-labelledby="bn"><form method="dialog" class="ef"><h2 id="bn">Restaurer une sauvegarde</h2><p class="note">Colle ici le texte copié avec « Copier ma sauvegarde ». Ton garage actuel est gardé : les deux sont réunis.</p>
+<label for="b-t">Sauvegarde<textarea id="b-t" autocomplete="off" spellcheck="false"></textarea></label><p class="err" id="b-err" role="alert"></p><div class="acts"><button type="button" class="pri" id="b-ok">Restaurer</button><button class="ghost" value="no">Annuler</button></div></form></dialog>
+<div id="toast" role="status"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="appli.js"></script>
+</body></html>
