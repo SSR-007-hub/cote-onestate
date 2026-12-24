@@ -12,7 +12,7 @@ const BASE = {c:'Conseillé', x2:'Au x2', min:'Minimum', max:'Maximum'};
 const SLOTS = {auto:['Moteur','Freins','Turbo','Turbo','Suspension','Suspension','Boîte','Roues'],
   moto:['Moteur','Transmission','Freins','Turbo','Suspension','Suspension','Boîte','Roues']};
 const WAIT = {singuliere:1, rare:2, epique:3, legendaire:5, secrete:7}; // jours avant de pouvoir revendre, après l'achat
-const BONUS = 1.2; // au x2 : 20 % de plus que le minimum
+const BONUS = 1.2, BONUSP = 1.0103628; // au x2 (événement Liquidation) : véhicule à 120 % du minimum, pièces à 101,04 % de leur valeur ; déduit de deux captures du 24 décembre 2026
 
 const MULT = {singuliere:4, rare:8, epique:10, legendaire:14, secrete:20}; // maximum habituel, en multiple du minimum
 const SORTS = {...STATS, note:'Note générale'};
@@ -113,7 +113,7 @@ const norm = c => {
   delete c.pc; delete c.ns; delete c.x2; return c;
 };
 const add = (v, c) => c.sl.reduce((a, k) => a + (k ? P[k][v.t] : 0), 0);
-const x2 = (v, a = 0) => Math.round((v.min + a) * BONUS);
+const x2 = (v, a = 0) => Math.round(v.min * BONUS + a * BONUSP);
 const price = (v, k, a = 0) => k === 'x2' ? x2(v, a) : v[k] + a;
 const sale = (v, c) => c.mode === 'moi' ? num(c.s) : price(v, c.mode, add(v, c));
 const count = c => c.sl.reduce((o, k) => (k && (o[k] = (o[k] || 0) + 1), o), {});
