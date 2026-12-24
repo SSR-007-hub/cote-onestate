@@ -60,12 +60,12 @@ window.LIRE = (() => {
     out.noms = deja; const et = badge(im, lx + u * .1, y1, u * 1.25, top - y1 - u * .05); if (et) { out.r = et.r; if (et.eco) out.t = 1 }
     if (find('SUSP', 1) || A.some(w => /^SUSP/.test(w.p))) out.t = 3;
     out.t ??= 2; out.vides = A.filter(w => /^V[I1L]DE$/.test(w.p)).length;
-    try { out.photo = await photo(im, lx - u * .1, u) } catch {}
+    try { out.photo = await photo(im, lx - u * .1, top + rh * 3.4) } catch {}
     im.close?.(); return out;
   };
   // photo : la voiture claire sur le fond sombre, à gauche
-  const photo = async (im, right, u) => {
-    const top = im.height * .075, hh = Math.min(im.height * .9 - top, right * .75), s = 700 / right, w = 700, h = Math.round(hh * s), c = canvas(w, h), g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(im, 0, top, right, hh, 0, 0, w, h);
+  const photo = async (im, right, low) => {
+    const top = im.height * .075, hh = Math.min(im.height * .9, low) - top, s = 700 / right, w = 700, h = Math.round(hh * s), c = canvas(w, h), g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(im, 0, top, right, hh, 0, 0, w, h);
     const p = g.getImageData(0, 0, w, h).data, lum = new Uint8Array(w * h); for (let i = 0; i < lum.length; i++) lum[i] = Math.max(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]);
     // plus grande tache claire, en cases de 5 pixels
     const q = 5, W2 = w / q | 0, H2 = h / q | 0, on = new Uint8Array(W2 * H2); for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { let n = 0; for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) n += lum[(y * q + j) * w + x * q + i] > 85; on[y * W2 + x] = n > 5 }
