@@ -53,7 +53,7 @@
 <label class="sl" for="sort"><span>Trier par</span><select id="sort"><option value="cd">Prix décroissant</option><option value="ca">Prix croissant</option><option value="vit">Vitesse max</option><option value="pui">Puissance</option><option value="acc">Accélération</option><option value="man">Maniabilité</option><option value="fre">Freinage</option><option value="note">Note générale</option><option value="nom">Nom</option></select></label></div>
 </div>
 <div class="qr" id="qr" role="group" aria-label="Filtres rapides"></div>
-<div class="cnt"><p id="count" aria-live="polite"></p><div class="seg" id="view" role="group" aria-label="Affichage"><button data-v="g" aria-label="Grille"><svg viewBox="0 0 24 24"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/></svg></button><button data-v="l" aria-label="Liste"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></div>
+<div class="cnt"><p id="count" aria-live="polite"></p><button class="ghost ed addv" data-new>Ajouter</button><div class="seg" id="view" role="group" aria-label="Affichage"><button data-v="g" aria-label="Grille"><svg viewBox="0 0 24 24"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/></svg></button><button data-v="l" aria-label="Liste"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></div>
 <div id="grid"></div>
 </section>
 </div>
@@ -124,6 +124,7 @@
 <dialog id="histo" class="petit" aria-labelledby="hn"></dialog>
 <div id="toast" role="status"></div>
 <script src="data.js"></script>
+<script src="lecteur.js"></script>
 <script src="equipe.js"></script>
 <script src="app.js"></script>
 <script src="appli.js"></script>

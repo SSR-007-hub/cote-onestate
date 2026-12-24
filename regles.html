@@ -59,6 +59,9 @@
     },
     &quot;h&quot;: {
      &quot;.validate&quot;: &quot;newData.val().length &lt;= 30&quot;
+    },
+    &quot;ph&quot;: {
+     &quot;.validate&quot;: &quot;newData.isString() &amp;&amp; newData.val().length &lt;= 30&quot;
     }
    }
   },
@@ -112,8 +115,18 @@
      },
      &quot;$autre&quot;: {
       &quot;.validate&quot;: &quot;false&quot;
+     },
+     &quot;ph&quot;: {
+      &quot;.validate&quot;: &quot;newData.isString() &amp;&amp; newData.val().length &lt;= 30&quot;
      }
     }
+   }
+  },
+  &quot;photos&quot;: {
+   &quot;$h&quot;: {
+    &quot;.read&quot;: true,
+    &quot;.write&quot;: &quot;auth != null &amp;&amp; root.child(&#x27;prive/code&#x27;).exists() &amp;&amp; root.child(&#x27;membres/&#x27; + auth.uid).val() === root.child(&#x27;prive/code&#x27;).val() &amp;&amp; newData.exists() &amp;&amp; !data.exists()&quot;,
+    &quot;.validate&quot;: &quot;$h.matches(/^[a-z0-9-]{1,30}$/) &amp;&amp; newData.isString() &amp;&amp; newData.val().length &lt; 270000 &amp;&amp; (newData.val().beginsWith(&#x27;data:image/webp;base64,&#x27;) || newData.val().beginsWith(&#x27;data:image/png;base64,&#x27;))&quot;
    }
   }
  }

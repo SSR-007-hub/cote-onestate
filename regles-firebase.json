@@ -59,6 +59,9 @@
     },
     "h": {
      ".validate": "newData.val().length <= 30"
+    },
+    "ph": {
+     ".validate": "newData.isString() && newData.val().length <= 30"
     }
    }
   },
@@ -112,8 +115,18 @@
      },
      "$autre": {
       ".validate": "false"
+     },
+     "ph": {
+      ".validate": "newData.isString() && newData.val().length <= 30"
      }
     }
+   }
+  },
+  "photos": {
+   "$h": {
+    ".read": true,
+    ".write": "auth != null && root.child('prive/code').exists() && root.child('membres/' + auth.uid).val() === root.child('prive/code').val() && newData.exists() && !data.exists()",
+    ".validate": "$h.matches(/^[a-z0-9-]{1,30}$/) && newData.isString() && newData.val().length < 270000 && (newData.val().beginsWith('data:image/webp;base64,') || newData.val().beginsWith('data:image/png;base64,'))"
    }
   }
  }

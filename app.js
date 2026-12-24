@@ -39,7 +39,8 @@ const I = {
   Boîte: svg('<path d="M6 6v12M12 6v12M18 6v6H6"/><circle cx="6" cy="4.5" r="1.5"/><circle cx="12" cy="4.5" r="1.5"/><circle cx="18" cy="4.5" r="1.5"/><circle cx="6" cy="19.5" r="1.5"/><circle cx="12" cy="19.5" r="1.5"/>'),
   Roues: svg('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 10V3.5M13.9 11.4l6.2-2M13.2 13.6l3.8 5.3M10.8 13.6 7 18.9M10.1 11.4l-6.2-2"/>'),
   Transmission: svg('<circle cx="7.5" cy="12" r="4.5"/><circle cx="18" cy="12" r="2.5"/><path d="M7.5 7.5 18 9.5M7.5 16.5 18 14.5"/>')};
-const stage = (v, lazy = 1) => v.neuf ? `<div class="stage nophoto" style="${col(v.r)}"><span>${v.br}</span></div>` : `<div class="stage" style="${col(v.r)}"><img src="img/${v.id}.webp" width="872" height="404" alt="" ${lazy ? 'loading="lazy"' : ''}></div>`;
+const PIX = {}; let pix = () => {}; // photos des véhicules ajoutés
+const stage = (v, lazy = 1) => v.neuf && PIX[v.ph] ? `<div class="stage" style="${col(v.r)}"><img src="${PIX[v.ph]}" width="872" height="404" alt=""></div>` : v.neuf ? `<div class="stage nophoto" style="${col(v.r)}"><span>${v.br}</span></div>` : `<div class="stage" style="${col(v.r)}"><img src="img/${v.id}.webp" width="872" height="404" alt="" ${lazy ? 'loading="lazy"' : ''}></div>`;
 
 /* ---------- état gardé sur l'appareil ---------- */
 const KEY = 'cote-onestate', GKEY = 'cote-onestate-garage';
@@ -92,7 +93,7 @@ const compose = () => {
   const stats = (e, o) => Object.fromEntries(Object.keys(STATS).map(k => [k, num(e[k]) || o[k] || 0]));
   for (const o of ORIG) { const e = E.items[o.id], c = num(e?.c) || o.c, min = c === o.c ? o.min : Math.round(c / 3); cars.push(e ? {...o, ...stats(e, o), c, min, max:num(e.mx) || Math.round(min * o.max / o.min), vieux:0, maj:e.u, par:clean(e.par)} : o) }
   for (const [id, e] of Object.entries(E.items)) { const nom = clean(e.nom), min = Math.round(num(e.c) / 3); if (ORIGID[id] || !e.neuf || !nom || !min || !R[e.r]) continue;
-    const t = [1,2,3].includes(+e.t) ? +e.t : 2; cars.push({id, nom, r:e.r, t, cl:t === 1 ? 'Eco' : 'Top', rep:0, niv:7, c:num(e.c), min, max:num(e.mx) || min * MULT[e.r], ...stats(e, {}), br:brand(nom), neuf:1, maj:e.u, par:clean(e.par)}) }
+    const t = [1,2,3].includes(+e.t) ? +e.t : 2; cars.push({id, nom, r:e.r, t, cl:t === 1 ? 'Eco' : 'Top', rep:0, niv:7, c:num(e.c), min, max:num(e.mx) || min * MULT[e.r], ...stats(e, {}), br:brand(nom), neuf:1, maj:e.u, par:clean(e.par), ph:/^[\w-]{1,30}$/.test(e.ph) ? e.ph : ''}) }
   const top = Object.fromEntries(Object.keys(STATS).map(k => [k, Math.max(...cars.map(v => v[k]))]));
   for (const v of cars) { byId[v.id] = v; bySlug[slug(v)] = v; v.note = Math.round(Object.keys(STATS).reduce((t, k) => t + v[k] / top[k], 0) / 5 * 100);
     v.w = plain(v.nom).split(' '); v.al = plain(`${MARQUES[v.br] || ''} ${MODELES[v.id] || ''}`).split(' ').filter(Boolean) }
@@ -197,7 +198,7 @@ let recs = {}; const records = () => { recs = Object.entries({c:'la plus chère'
 };
 const hero = (id, roll) => {
   const v = byId[id]; $('hero').style = col(v.r); $('hcar').dataset.id = id; $('hcar').setAttribute('aria-label', `Ouvrir la fiche ${v.nom}`);
-  $('hcar').innerHTML = v.neuf ? '' : `<img ${roll ? 'class="roll"' : ''} src="img/${id}.webp" width="872" height="404" alt="${v.nom}">`;
+  $('hcar').innerHTML = v.neuf && !PIX[v.ph] ? '' : `<img ${roll ? 'class="roll"' : ''} src="${v.neuf ? PIX[v.ph] : `img/${id}.webp`}" width="872" height="404" alt="${v.nom}">`;
   $$('#hrec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
 };
 $('hrec').addEventListener('click', e => { const b = e.target.closest('button'); if (b) hero(b.dataset.id, true) });
@@ -449,8 +450,9 @@ const W = $('edit');
 const editor = v => {
   if (TEAM && !team.me) return join(() => editor(v));
   const o = v && ORIGID[v.id], fld = (k, t, x) => `<label for="e-${k}">${t}<input id="e-${k}" inputmode="numeric" autocomplete="off" value="${x ? f(x) : ''}" placeholder="0"></label>`;
-  W.dataset.id = v?.id || ''; W.style = v ? col(v.r) : '';
+  W.pic = null; W.dataset.id = v?.id || ''; W.style = v ? col(v.r) : '';
   W.innerHTML = `<form method="dialog" class="ef"><h2 id="en">${v ? `Corriger ${v.nom}` : 'Ajouter un véhicule'}</h2><p class="note">Recopie ce qu’affiche l’écran de vente du jeu, sans pièces montées.${TEAM ? ' Tout le monde verra le changement.' : ''}</p>
+${window.LIRE ? `<label class="cap" for="e-cap"><b>Remplir avec une capture</b><span>L’écran de vente du jeu, en entier, sans pièces montées</span><input id="e-cap" type="file" accept="image/*"></label><div id="e-lu" role="status" hidden></div>` : ''}
 ${v ? '' : `<label for="e-nom">Nom<input id="e-nom" autocomplete="off" maxlength="40" placeholder="Luxor Hayai"></label><div class="f3"><label for="e-r">Rareté<select id="e-r">${Object.keys(R).reverse().map(k => `<option value="${k}">${R[k]}</option>`).join('')}</select></label><label for="e-t">Catégorie<select id="e-t"><option value="2">Premium</option><option value="1">Éco</option><option value="3">Moto</option></select></label></div>`}
 <div class="f3">${fld('c', 'Prix conseillé', v?.c)}${fld('mx', 'Prix maximum', v && E.items[v.id]?.mx ? v.max : 0)}</div><p class="note" id="e-live"></p>
 <fieldset><legend>Statistiques${v ? '' : ', si tu les as'}</legend><div class="f3">${Object.entries(STATS).map(([k, t]) => fld(k, t, v?.[k])).join('')}</div></fieldset>
@@ -460,6 +462,24 @@ ${v ? '' : `<label for="e-nom">Nom<input id="e-nom" autocomplete="off" maxlength
 };
 const live = () => { const c = num($('e-c').value), v = byId[W.dataset.id], min = Math.round(c / 3), k = v ? v.max / v.min : MULT[$('e-r').value];
   $('e-mx').placeholder = c ? f(min * k) : '0'; $('e-live').textContent = c ? `Minimum ${f(min)}, au x2 ${f(min * BONUS)}. Laisse le maximum vide s’il est de ${f(min * k)}.` : 'Le minimum, le x2 et le maximum habituel se calculent tout seuls.' };
+// remplit la fiche à partir d'une capture ; rien n'est enregistré avant validation
+const tidy = s => { const known = {}; for (const v of cars) for (const w of v.nom.split(/[ ]/)) known[plain(w)] = w; return s.split(' ').map(w => known[plain(w)] || (w.length < 4 || /\d/.test(w) ? w : w.split('-').map(x => x[0] ? x[0] + x.slice(1).toLowerCase() : x).join('-'))).join(' ') };
+const same = s => plain(s).replace(/[^a-z0-9]/g, '');
+W.addEventListener('change', async e => {
+  if (e.target.id !== 'e-cap') return; const file = e.target.files[0]; if (!file) return; const say = (t, bad) => { const el = $('e-lu'); if (!el) return; el.hidden = false; el.className = bad ? 'err' : 'note'; el.textContent = t };
+  const form = W.firstElementChild, ok = $('e-ok'); ok.disabled = true; say('Lecture de la capture… La première fois, le lecteur se télécharge (environ 5 Mo).'); let o;
+  try { o = await LIRE.lire(file) } catch (x) { if (form === W.firstElementChild) { ok.disabled = false; e.target.value = ''; say(x.message === 'ecran' ? 'Je ne reconnais pas l’écran de vente du jeu. Prends la capture en entier, sur la page « Véhicule à vendre ».' : 'La lecture n’a pas marché. Vérifie ta connexion et réessaie, ou remplis la fiche à la main.', true) } return }
+  if (form !== W.firstElementChild || !W.open) return;
+  const n = {}; for (const x of o.noms) n[x] = (n[x] || 0) + 1; const names = Object.keys(n).sort((a, b) => n[b] - n[a]), hit = names.map(x => cars.find(v => same(v.nom) === same(x))).find(Boolean);
+  let v = byId[W.dataset.id]; const other = v && hit && hit !== v; if (!v && hit) { editor(hit); v = hit }
+  if (!v) { $('e-nom').value = names[0] ? clean(tidy(names[0])) : ''; if (o.r) $('e-r').value = o.r; $('e-t').value = o.t }
+  const old = v?.c; if (o.c) $('e-c').value = f(o.c); const usual = v ? v.max / v.min : MULT[$('e-r').value]; $('e-mx').value = o.mx && o.c && Math.round(o.c / 3 * usual) !== o.mx ? f(o.mx) : ''; for (const k in STATS) if (o[k]) $('e-' + k).value = f(o[k]);
+  live(); $('e-ok').disabled = false;
+  const miss = [!o.c && 'le prix', !v && !names[0] && 'le nom', !v && !o.r && 'la rareté', ...Object.keys(STATS).filter(k => !o[k]).map(k => STATS[k].toLowerCase())].filter(Boolean);
+  say(`${other ? `Attention, la capture montre ${hit.nom}, pas ${v.nom}. ` : ''}${v && !other ? `${v.nom} est déjà sur le site : tu corriges sa fiche${o.c && o.c !== old ? ` (${f(old)} devient ${f(o.c)})` : ', le prix est le même'}. ` : ''}${miss.length ? `Je n’ai pas pu lire : ${miss.join(', ')}. ` : ''}${o.c && !o.sure ? 'Le prix est peut-être faux : vérifie qu’aucune pièce n’est montée. ' : ''}Compare avec ta capture avant d’enregistrer.`, other || miss.length || !o.sure);
+  if (o.photo && (!v || v.neuf) && /^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(o.photo)) { W.pic = o.photo; $('e-lu').insertAdjacentHTML('afterend', `<div class="stage" id="e-pic"><img src="${o.photo}" width="872" height="404" alt="Photo du véhicule"></div>`); const paint = () => { $('e-pic').style = col(v ? v.r : $('e-r').value) }; paint(); $('e-r')?.addEventListener('change', paint) }
+  $('e-lu').scrollIntoView({block:'nearest'});
+});
 W.addEventListener('input', live); W.addEventListener('focusout', e => { if (e.target.matches('[inputmode]')) e.target.value = val(e.target.value) });
 W.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (e.target === W) return W.close(); if (!b || b.value === 'no') return; e.preventDefault();
@@ -475,7 +495,7 @@ W.addEventListener('click', async e => {
   const c = num($('e-c').value), nom = v ? v.nom : clean($('e-nom').value), bad = m => { $('e-err').textContent = m };
   if (nom.length < 2) return bad('Entre le nom du véhicule.'); if (c < 3) return bad('Entre le prix de vente conseillé.');
   if (!v) { id = plain(nom).replace(/ /g, '-').replace(/[^a-z0-9.\-]/g, ''); if (byId[id]) return bad(`${byId[id].nom} est déjà sur le site.`) }
-  const d = {c:String(c)}; if (num($('e-mx').value)) d.mx = String(num($('e-mx').value)); for (const k in STATS) { const x = num($('e-' + k).value); if (x) d[k] = x } if (!ORIGID[id]) Object.assign(d, {neuf:1, nom, r:v ? v.r : $('e-r').value, t:v ? v.t : +$('e-t').value});
+  const d = {c:String(c)}; if (num($('e-mx').value)) d.mx = String(num($('e-mx').value)); for (const k in STATS) { const x = num($('e-' + k).value); if (x) d[k] = x } if (!ORIGID[id]) Object.assign(d, {neuf:1, nom, r:v ? v.r : $('e-r').value, t:v ? v.t : +$('e-t').value}, W.pic ? {pic:W.pic} : was?.ph ? {ph:was.ph} : {});
   if (TEAM) { if (await b.put(d, v ? `${nom} corrigé pour tout le monde` : `${nom} ajouté pour tout le monde`) && !v && byId[id]) go(slug(byId[id])); return }
   E.set(id, d); after(v ? `${nom} corrigé` : `${nom} ajouté`, () => was ? E.set(id, was) : E.drop(id)); if (!v) go(slug(byId[id]));
 });
@@ -547,15 +567,17 @@ if (TEAM) {
   const take = all => { E.all = {}; E.items = {};
     for (const [k, e] of Object.entries(all || {})) { const id = k.replace(/_/g, '.'); if (!/^[a-z0-9.\-]{1,60}$/.test(id) || !e || typeof e !== 'object') continue; E.all[id] = e; if (!e.x) E.items[id] = e }
     try { localStorage.setItem('cote-onestate-commun', JSON.stringify({items:E.items, all:E.all})) } catch {} };
-  const pull = async () => { try { const was = JSON.stringify(E.all), d = await send(url('prix'), {}); team.live = true; take(d); if (JSON.stringify(E.all) !== was) { refresh(); if (cur && !cur.g && !F.contains(document.activeElement?.closest('input'))) byId[cur.v.id] ? open(byId[cur.v.id]) : F.close() } } catch { team.live = false } panel() };
+  const pull = async () => { try { const was = JSON.stringify(E.all), d = await send(url('prix'), {}); team.live = true; take(d); if (JSON.stringify(E.all) !== was) { refresh(); if (cur && !cur.g && !F.contains(document.activeElement?.closest('input'))) byId[cur.v.id] ? open(byId[cur.v.id]) : F.close() } } catch { team.live = false } panel(); pix() };
   // enregistre pour tous : la valeur et sa ligne d'historique partent ensemble. d vide = retour à l'origine
   share = async (id, d) => {
     if (!team.me) return 'Entre d’abord le code d’équipe.';
     try {
       const t = await token(), h = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), row = {par:A.par, u:{'.sv':'timestamp'}};
-      if (d) { for (const k of ['c', 'mx', ...Object.keys(STATS)]) if (num(d[k])) row[k] = num(d[k]); if (d.neuf) Object.assign(row, {neuf:1, nom:clean(d.nom), r:d.r, t:+d.t}) }
+      if (d) { for (const k of ['c', 'mx', ...Object.keys(STATS)]) if (num(d[k])) row[k] = num(d[k]); if (d.neuf) Object.assign(row, {neuf:1, nom:clean(d.nom), r:d.r, t:+d.t}); if (d.neuf && d.ph) row.ph = d.ph }
       else { row.x = true; const v = byId[id]; if (v) row.nom = v.nom }
-      await send(url('', 'auth=' + t), {method:'PATCH', body:JSON.stringify({[`prix/${key(id)}`]:{...row, h}, [`histo/${key(id)}/${h}`]:row})});
+      const put = (row, more) => send(url('', 'auth=' + t), {method:'PATCH', body:JSON.stringify({[`prix/${key(id)}`]:{...row, h}, [`histo/${key(id)}/${h}`]:row, ...more})});
+      if (d?.neuf && d.pic) try { await put({...row, ph:h}, {[`photos/${h}`]:d.pic}); PIX[h] = d.pic } catch (e) { if (e.code !== 401 && e.code !== 403) throw e; await put(row); setTimeout(() => toast('Enregistré sans la photo : les règles de la base ne sont pas à jour'), 50) }
+      else await put(row);
       await pull(); return '';
     } catch (e) { if (e.code === 401 || e.code === 403) { try { await send(url('membres/' + A.uid, 'auth=' + A.id), {}) } catch {} A.ok = 0; team.me = null; keep(); panel(); return 'Modification refusée. Le code d’équipe a peut-être changé : ferme cette fenêtre et entre le nouveau.' }
       return e.code ? 'Ces valeurs ont été refusées. Vérifie les chiffres.' : NET }
@@ -567,6 +589,12 @@ if (TEAM) {
     b.disabled = true; $('t-err').textContent = ''; const no = await enter(par, code); b.disabled = false; if (no) return $('t-err').textContent = no;
     Q.close(); panel(); toast(`Tu peux modifier les prix, ${par}`); then?.(); then = null };
   $('t-ok').addEventListener('click', ok); Q.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); ok() } });
+  // photos partagées : téléchargées une fois, puis gardées sur l'appareil
+  const busy = new Set();
+  pix = async () => { let got = 0; for (const v of cars.filter(v => v.neuf && v.ph && !PIX[v.ph] && !busy.has(v.ph))) { busy.add(v.ph);
+    try { const k = new URL('photo-' + v.ph, location.href.split('#')[0].split('?')[0]).href, c = await self.caches?.open('photos-partagees').catch(() => null); let d = await (await c?.match(k))?.text();
+      if (!d) { d = await send(url('photos/' + v.ph), {}); if (d) await c?.put(k, new Response(d)) } if (/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(d)) { PIX[v.ph] = d; got = 1 } } catch { busy.delete(v.ph) } }
+    if (got) { refresh(); if (cur && !cur.g && cur.v.neuf && byId[cur.v.id] && !F.contains(document.activeElement?.closest('input'))) open(byId[cur.v.id]) } };
   // historique d'une fiche
   const J = $('histo'), what = e => e.x ? (e.neuf || !e.nom ? 'Retiré' : 'Valeurs d’origine') : `Conseillé ${f(num(e.c))}`;
   const history = async id => {

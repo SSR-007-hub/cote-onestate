@@ -12,6 +12,7 @@ Site : https://ssr-007-hub.github.io/cote-onestate/
 - `appli.js` et `sw.js` : installation sur l'écran d'accueil et fonctionnement sans connexion
 - `img/` : les photos des véhicules
 
+- `lecteur.js` et `ocr/` : lecture d'une capture du jeu sur l'appareil (Tesseract, licence Apache 2.0)
 - `equipe.js` : l'adresse de la base commune (valeurs publiques)
 - `regles-firebase.json` : les règles de sécurité de la base
 
