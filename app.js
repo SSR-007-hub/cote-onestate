@@ -115,6 +115,8 @@ const norm = c => {
 const add = (v, c) => c.sl.reduce((a, k) => a + (k ? P[k][v.t] : 0), 0);
 const x2 = (v, a = 0) => Math.round(v.min * BONUS + a * BONUSP);
 const price = (v, k, a = 0) => k === 'x2' ? x2(v, a) : v[k] + a;
+const FRAIS = .05; // frais de vente du marché automobile, sur le prix affiché ; rien n'est affiché pour la vente au x2
+const fee = (s, m) => m === 'x2' ? 0 : Math.round(s * FRAIS);
 const sale = (v, c) => c.mode === 'moi' ? num(c.s) : price(v, c.mode, add(v, c));
 const count = c => c.sl.reduce((o, k) => (k && (o[k] = (o[k] || 0) + 1), o), {});
 const partsTxt = c => {
@@ -276,13 +278,13 @@ ${g ? '' : `<section><h3>Au même niveau de prix</h3><div class="near">${near.ma
   upd(); if (!F.open) F.showModal(); $('fn').focus({preventScroll:true}); $$('.db', F)[0].scrollTop = 0;
 };
 const upd = () => {
-  const {v} = cur, c = C(), a = add(v, c), n = c.sl.filter(Boolean).length, s = sale(v, c);
+  const {v} = cur, c = C(), a = add(v, c), n = c.sl.filter(Boolean).length, s = sale(v, c), fr = fee(s, c.mode);
   $('d-pp').innerHTML = `<div class="k">Prix conseillé${n ? ` avec ${pl(n, 'pièce')}` : ''}<b>${f(v.c + a)}</b></div><div>Minimum<b>${f(v.min + a)}</b></div><div>Au x2<b>${f(x2(v, a))}</b></div><div>Maximum<b>${f(v.max + a)}</b></div>`;
   paint($('d-parts'), v, c);
   $$('#d-mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === c.mode)); $('d-sw').hidden = c.mode !== 'moi';
-  const cost = num(c.a) + num(c.p), m = s - cost, lo = v.min + a, hi = v.max + a;
+  const cost = num(c.a) + num(c.p), m = s - fr - cost, lo = v.min + a, hi = v.max + a;
   $('d-gain').innerHTML = !num(c.a) ? 'Entre ton prix d’achat pour voir ton bénéfice.' : !s ? 'Entre ton prix de vente.' :
-    `<b class="${m < 0 ? 'bad' : 'good'}">${m < 0 ? 'Perte' : 'Bénéfice'} : ${f(Math.abs(m))}</b>${f(Math.abs(m) / cost * 100)} % de ta mise de ${f(cost)}, en vendant ${f(s)}.`;
+    `<b class="${m < 0 ? 'bad' : 'good'}">${m < 0 ? 'Perte' : 'Bénéfice'} : ${f(Math.abs(m))}</b>${f(Math.abs(m) / cost * 100)} % de ta mise de ${f(cost)}, en vendant ${f(s)}${fr ? `, moins ${f(fr)} de frais de vente (5 %)` : ''}.`;
   if (s && (s < lo || s > hi)) $('d-gain').innerHTML += `<br>Le jeu n’accepte qu’un prix entre ${f(lo)} et ${f(hi)}.`;
   const r = cur.g ? freeAt(c) - Date.now() : 0;
   $('d-wait').innerHTML = I.clock + `<span>${cur.g ? waitTxt(c) : `Revendable <b>${pl(WAIT[v.r], 'jour')}</b> après l’achat`}</span>`;
@@ -328,23 +330,23 @@ const drop = k => { const it = G.items[k]; G.drop(k); garage(); badges();
   toast(`${byId[it.id].nom} supprimé`, 'Annuler', () => { G.set(k, it); badges(); garage() }) };
 const pips = c => `<div class="pips" aria-hidden="true">${c.sl.map(k => `<i ${k ? `style="${col(k)}"` : ''}></i>`).join('')}</div>`;
 const gain = n => `<b class="${n < 0 ? 'bad' : 'good'}">${n < 0 ? '−' : '+'}${f(Math.abs(n))}</b>`;
-const items = () => Object.entries(G.items).filter(([, g]) => byId[g.id]).map(([k, g]) => { norm(g); const v = byId[g.id], cost = num(g.a) + num(g.p), sold = g.st === 'vendu', s = sold ? num(g.sp) : sale(v, g); return {k, g, v, cost, sold, s, m: num(g.a) ? s - cost : null, val: v.c + add(v, g)} }).sort((a, b) => b.g.t - a.g.t);
+const items = () => Object.entries(G.items).filter(([, g]) => byId[g.id]).map(([k, g]) => { norm(g); const v = byId[g.id], cost = num(g.a) + num(g.p), sold = g.st === 'vendu', s = sold ? num(g.sp) : sale(v, g), mk = sold ? g.fr ?? (g.mode !== 'x2') : g.mode !== 'x2', fr = mk ? fee(s) : 0; return {k, g, v, cost, sold, s, fr, mk, m: num(g.a) ? s - fr - cost : null, val: v.c + add(v, g)} }).sort((a, b) => b.g.t - a.g.t);
 const totals = L => { const st = L.filter(x => !x.sold), so = L.filter(x => x.sold), sum = (a, h) => a.reduce((t, x) => t + (h(x) || 0), 0);
   return `<div>Valeur conseillée, pièces comprises<b>${f(sum(st, x => x.val))}</b></div><div>Argent investi<b>${f(sum(st, x => x.cost))}</b></div><div>Bénéfice attendu${st.some(x => x.m !== null) ? gain(sum(st, x => x.m)) : '<b>…</b>'}</div><div>Bénéfice déjà réalisé${so.length ? gain(sum(so, x => x.m)) : '<b>0</b>'}</div>` };
 const garage = () => {
   bilan(); const L = items(), el = $('gar');
   if (!L.length) { el.innerHTML = '<div class="empty"><h2>Ton garage est vide</h2><p>Ouvre une fiche, monte tes pièces, entre ton prix d’achat, puis touche « Ajouter au garage ».</p><button class="pri" data-go="catalogue">Choisir un véhicule</button></div>'; return }
   const row = x => `<article class="gi" data-k="${x.k}">${stage(x.v)}<div class="h"><h3>${x.v.nom}</h3>${x.sold ? `<label class="sd" for="sd-${x.k}">Vendu le<input id="sd-${x.k}" data-sd type="date" value="${local(soldAt(x.g)).slice(0, 10)}"></label>` : ''}<small>${partsTxt(x.g)[0].toUpperCase() + partsTxt(x.g).slice(1)}, ${f(num(x.g.km))} km</small>${pips(x.g)}${x.sold ? '' : `<p class="cd">${waitTxt(x.g)}</p>`}</div>
-<div class="v">Mise<b>${x.cost ? f(x.cost) : 'À entrer'}</b></div><div class="v">${x.sold ? `<label for="sp-${x.k}">Vendu à<input id="sp-${x.k}" data-sp inputmode="numeric" autocomplete="off" value="${val(x.g.sp)}"></label>` : `Vente ${{c:'au conseillé', x2:'au x2', moi:'à ton prix'}[x.g.mode]}<b>${x.s ? f(x.s) : 'À entrer'}</b>`}</div><div class="v">${x.sold ? 'Bénéfice' : 'Bénéfice attendu'}<span data-m>${x.m === null ? '<b>…</b>' : gain(x.m)}</span></div>
+<div class="v">Mise<b>${x.cost ? f(x.cost) : 'À entrer'}</b></div><div class="v">${x.sold ? `<label for="sp-${x.k}">Vendu à<input id="sp-${x.k}" data-sp inputmode="numeric" autocomplete="off" value="${val(x.g.sp)}"></label><label class="fr"><input type="checkbox" data-fr ${x.mk ? 'checked' : ''}>Frais 5 %</label>` : `Vente ${{c:'au conseillé', x2:'au x2', moi:'à ton prix'}[x.g.mode]}<b>${x.s ? f(x.s) : 'À entrer'}</b>${x.fr ? `<small>Frais : ${f(x.fr)}</small>` : ''}`}</div><div class="v">${x.sold ? 'Bénéfice' : 'Bénéfice attendu'}<span data-m>${x.m === null ? '<b>…</b>' : gain(x.m)}</span></div>
 <div class="acts">${x.sold ? '<button class="ghost" data-a="back">Remettre en stock</button>' : '<button class="ghost" data-a="edit">Modifier</button><button class="ghost" data-a="sold">Vendu</button>'}<button class="ghost" data-a="del">Supprimer</button></div></article>`;
   const st = L.filter(x => !x.sold), so = L.filter(x => x.sold), n = st.filter(x => freeAt(x.g) <= Date.now()).length;
   el.innerHTML = `<div class="tot" id="g-tot">${totals(L)}</div>${st.length ? `<h2 class="gh">En stock</h2><p class="gn">${n === st.length ? 'Tout est revendable maintenant.' : n ? `${n} sur ${st.length} ${n > 1 ? 'sont revendables' : 'est revendable'} maintenant.` : 'Rien n’est encore revendable.'}</p>${st.map(row).join('')}` : ''}${so.length ? `<h2 class="gh">Vendus</h2>${so.map(row).join('')}` : ''}`;
 };
 $('gar').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const k = b.closest('.gi').dataset.k, g = G.items[k], v = byId[g.id];
   if (b.dataset.a === 'edit') return open(v, k); if (b.dataset.a === 'del') return drop(k);
-  if (b.dataset.a === 'sold') { g.st = 'vendu'; g.ts = Date.now(); g.sp = String(sale(v, g) || v.c + add(v, g)); toast(`${v.nom} marqué vendu`, 'Annuler', () => { g.st = 'stock'; touch(k); garage() }) } else g.st = 'stock';
+  if (b.dataset.a === 'sold') { g.st = 'vendu'; g.fr = g.mode !== 'x2'; g.ts = Date.now(); g.sp = String(sale(v, g) || v.c + add(v, g)); toast(`${v.nom} marqué vendu`, 'Annuler', () => { g.st = 'stock'; touch(k); garage() }) } else g.st = 'stock';
   touch(k); garage() });
-$('gar').addEventListener('change', e => { if (!e.target.matches('[data-sd]')) return; const t = Date.parse(e.target.value + 'T12:00'); if (t) { const k = e.target.closest('.gi').dataset.k; G.items[k].ts = t; touch(k); bilan() } });
+$('gar').addEventListener('change', e => { if (e.target.matches('[data-fr]')) { const k = e.target.closest('.gi').dataset.k; G.items[k].fr = e.target.checked; touch(k); garage(); return } if (!e.target.matches('[data-sd]')) return; const t = Date.parse(e.target.value + 'T12:00'); if (t) { const k = e.target.closest('.gi').dataset.k; G.items[k].ts = t; touch(k); bilan() } });
 $('gar').addEventListener('input', e => { if (!e.target.matches('[data-sp]')) return; const r = e.target.closest('.gi'), k = r.dataset.k; G.items[k].sp = e.target.value; touch(k); const L = items(), x = L.find(x => x.k === k); $$('[data-m]', r)[0].innerHTML = x.m === null ? '<b>…</b>' : gain(x.m); $('g-tot').innerHTML = totals(L); bilan() });
 $('gar').addEventListener('focusout', e => { if (e.target.matches('[data-sp]')) e.target.value = val(e.target.value) });
 
@@ -394,19 +396,19 @@ const offer = () => {
   $('of-parts').innerHTML = picker(v); $('of-p').value = val(S.of.p); $('of-t').value = S.of.t; offUpd();
 };
 const offUpd = () => {
-  const o = S.of, v = byId[o.id], a = add(v, o), p = num(o.p), t = num(o.t) / 100, lo = v.min + a, xx = x2(v, a), c = v.c + a, hi = v.max + a, lim = s => Math.floor(s / (1 + t));
+  const o = S.of, v = byId[o.id], a = add(v, o), p = num(o.p), t = num(o.t) / 100, lo = v.min + a, xx = x2(v, a), c = v.c + a, hi = v.max + a, nc = c - fee(c), lim = s => Math.floor(s / (1 + t));
   paint($('of-parts'), v, o);
   const [k, h, txt] = !p ? ['', 'Entre le prix demandé', 'Les limites ci-dessous valent déjà pour ce véhicule et ses pièces.']
     : p < lo ? ['', 'Prix refusé par le jeu', `Le jeu n’accepte pas moins de ${f(lo)} pour ce véhicule avec ces pièces.`]
     : p > hi ? ['bad', 'Prix refusé par le jeu', `Le jeu n’accepte pas plus de ${f(hi)} pour ce véhicule avec ces pièces.`]
     : p <= lim(xx) ? ['good', 'Très bonne offre', 'Tu gardes ta marge même en revendant au x2.']
     : p <= xx ? ['good', 'Bonne offre', 'Tu gagnes même au x2, mais moins que la marge voulue.']
-    : p <= lim(c) ? ['', 'À négocier', `Au x2, tu perds de l’argent. Il faut trouver un joueur qui paie plus de ${f(p)}.`]
-    : p <= c ? ['bad', 'Marge trop faible', 'Même au prix conseillé, tu gagnes moins que la marge voulue.']
-    : ['bad', 'Trop cher', 'C’est plus que le prix conseillé.'];
-  const row = (n, s) => { const m = s - p; return `<tr><th scope="row">${n}<small>${f(s)}</small></th><td>${p ? `${gain(m)}<small>${m < 0 ? '−' : '+'}${f(Math.abs(m) / p * 100)} %</small>` : '…'}</td><td><b>${f(lim(s))}</b></td></tr>` };
+    : p <= lim(nc) ? ['', 'À négocier', `Au x2, tu perds de l’argent. Il faut trouver un joueur qui paie plus de ${f(Math.ceil(p / (1 - FRAIS)))}, frais du marché compris.`]
+    : p <= nc ? ['bad', 'Marge trop faible', 'Même au prix conseillé, tu gagnes moins que la marge voulue, une fois les frais payés.']
+    : ['bad', 'Trop cher', 'Même revendue au prix conseillé, tu perds de l’argent une fois les frais payés.'];
+  const row = (n, s, g = s) => { const m = g - p; return `<tr><th scope="row">${n}<small>${f(s)}${g < s ? `<br>Frais : ${f(s - g)}` : ''}</small></th><td>${p ? `${gain(m)}<small>${m < 0 ? '−' : '+'}${f(Math.abs(m) / p * 100)} %</small>` : '…'}</td><td><b>${f(lim(g))}</b></td></tr>` };
   $('of-res').innerHTML = `<h2 class="${k}">${h}</h2><p>${txt}</p>
-<table class="ot"><thead><tr><th scope="col">Si tu revends</th><th scope="col">Tu gagnes</th><th scope="col">Ne dépasse pas</th></tr></thead><tbody>${row('Au x2', xx)}${row('Au conseillé', c)}</tbody></table>
+<table class="ot"><thead><tr><th scope="col">Si tu revends</th><th scope="col">Tu gagnes</th><th scope="col">Ne dépasse pas</th></tr></thead><tbody>${row('Au x2', xx)}${row('Au conseillé', c, nc)}</tbody></table>
 <p class="note">« Ne dépasse pas » : le prix d’achat maximum pour gagner ${num(o.t)} %.</p>
 ${p >= lo && p <= hi ? `<button class="pri" id="of-add">Je l’achète : ajouter au garage</button>` : ''}`;
 };
@@ -512,14 +514,14 @@ const basket = (L, B, k, w) => {
 };
 let more = 10;
 const budget = () => {
-  const o = S.bu, B = num(o.b), k = +o.k, el = $('bu-res'), g = v => price(v, o.m) - v.min, day = v => g(v) / WAIT[v.r], w = o.o === 'j' ? day : g;
+  const o = S.bu, B = num(o.b), k = +o.k, el = $('bu-res'), g = v => price(v, o.m) - fee(price(v, o.m), o.m) - v.min, day = v => g(v) / WAIT[v.r], w = o.o === 'j' ? day : g;
   $$('#bu-o button').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === o.o)); $$('#bu-m button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === o.m));
   if (!B) { el.innerHTML = `<div class="empty"><h2>Combien as-tu à dépenser ?</h2><p>Entre ton budget, ou pars d’un montant.</p><div class="acts">${[1e6, 1e7, 5e7, 1e8, 5e8].map(n => `<button class="ghost" data-b="${n}">${short(n)}</button>`).join('')}</div></div>`; return }
   const L = cars.filter(v => v.min <= B && (o.n || v.niv < 10)), few = cars.reduce((a, v) => v.min < a.min ? v : a);
   if (!L.length) { el.innerHTML = `<div class="empty"><h2>Budget trop petit</h2><p>La voiture la moins chère est la ${few.nom}, à partir de ${f(few.min)}.</p></div>`; return }
   const best = basket(L, B, k, w), sum = h => best.reduce((t, v) => t + h(v), 0), spent = sum(v => v.min), row = v => `<button class="br" data-open="${v.id}">${stage(v)}<span><b>${v.nom}</b><small>Achat ${f(v.min)}</small><small>Délai ${pl(WAIT[v.r], 'jour')}${v.niv > 7 ? `, notoriété ${v.niv}` : ''}</small></span><span class="bg">${gain(g(v))}<small>${f(day(v))} par jour</small></span></button>`;
   const rank = L.sort((a, b) => w(b) - w(a) || a.min - b.min);
-  el.innerHTML = `<section><h2>${best.length > 1 ? `Les ${best.length} véhicules à acheter` : 'Le véhicule à acheter'}</h2><p>${o.m === 'x2' ? 'Achat au minimum, revente au x2, sans pièces.' : 'Achat au minimum, revente au conseillé, sans pièces. Ce prix n’est pas garanti : il faut trouver l’acheteur.'}</p>
+  el.innerHTML = `<section><h2>${best.length > 1 ? `Les ${best.length} véhicules à acheter` : 'Le véhicule à acheter'}</h2><p>${o.m === 'x2' ? 'Achat au minimum, revente au x2, sans pièces.' : 'Achat au minimum, revente au conseillé, sans pièces, frais de 5 % déduits. Ce prix n’est pas garanti : il faut trouver l’acheteur.'}</p>
 <div class="bl">${best.map(row).join('')}</div>
 <div class="tot"><div>Tu dépenses<b>${f(spent)}</b></div><div>Il te reste<b>${f(B - spent)}</b></div><div>Tu gagnes${gain(sum(g))}</div><div>Par jour d’attente${gain(sum(day))}</div></div></section>
 <section><h2>Tout ce qui est à ta portée</h2><p>${pl(rank.length, 'véhicule')}, du plus gros gain ${o.o === 'j' ? 'par jour' : 'total'} au plus petit.</p><div class="bl">${rank.slice(0, more).map(row).join('')}</div>${rank.length > more ? `<button class="ghost" data-more style="margin-top:16px">Afficher plus de véhicules</button>` : ''}</section>`;
