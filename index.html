@@ -1,10 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="fr" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cote auto OneState</title>
 <meta name="description" content="Prix des véhicules de OneState RP, avec ou sans pièces : marge, offres, budget et garage. Page de joueur, non officielle.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#08080b">
 <meta name="apple-mobile-web-app-title" content="Cote auto">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="s2000-64.png">
@@ -26,6 +25,7 @@
 <main>
 <div id="v-catalogue">
 <div class="inst" id="inst" hidden><p id="inst-t"></p><button class="ghost" id="inst-ok" hidden>Installer</button><button id="inst-x" aria-label="Masquer ce message">Masquer</button></div>
+<header class="ban"><img src="studio/accueil.webp" width="1450" height="520" alt=""><div class="wrap"><h1>Cote auto</h1><p>Le prix de chaque voiture de OneState</p></div></header>
 <a class="strip" id="strip" href="#garage" hidden></a>
 <div class="wrap cat">
 <aside class="filt" id="filt" aria-label="Filtres">
@@ -98,6 +98,7 @@
 <h1>Plus</h1>
 <section id="commun" hidden></section>
 <section class="sv"><h2>Mon garage</h2><div class="bk"><p class="note" id="g-sync"></p><div class="acts"><button class="ghost" id="b-out">Copier ma sauvegarde</button><button class="ghost" id="b-in">Restaurer</button></div></div></section>
+<section><h2>Apparence</h2><div class="seg lk" id="look" role="group" aria-label="Apparence"><button data-t="dark">Studio sombre</button><button data-t="light">Clair</button></div></section>
 <section class="fa"><h2>Comment les prix sont calculés</h2>
 <details><summary>Ce qu’une pièce ajoute au prix</summary><p>Montant par pièce montée. Il s’ajoute au conseillé, au minimum et au maximum. Un véhicule a 8 emplacements.</p>
 <div class="scroll"><table class="pt"><thead><tr><th scope="col">Pièce</th><th scope="col">Éco</th><th scope="col">Premium</th><th scope="col">Moto</th></tr></thead><tbody id="ptab"></tbody></table></div></details>

@@ -40,7 +40,7 @@ const I = {
   Roues: svg('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 10V3.5M13.9 11.4l6.2-2M13.2 13.6l3.8 5.3M10.8 13.6 7 18.9M10.1 11.4l-6.2-2"/>'),
   Transmission: svg('<circle cx="7.5" cy="12" r="4.5"/><circle cx="18" cy="12" r="2.5"/><path d="M7.5 7.5 18 9.5M7.5 16.5 18 14.5"/>')};
 const PIX = {}; let pix = () => {}; // photos des véhicules ajoutés
-const stage = (v, lazy = 1) => v.neuf && PIX[v.ph] ? `<div class="stage" style="${col(v.r)}"><img src="${PIX[v.ph]}" width="872" height="404" alt=""></div>` : v.neuf ? `<div class="stage nophoto" style="${col(v.r)}"><span>${v.br}</span></div>` : `<div class="stage" style="${col(v.r)}"><img src="img/${v.id}.webp" width="872" height="404" alt="" ${lazy ? 'loading="lazy"' : ''}></div>`;
+const stage = (v, lazy = 1) => v.neuf && PIX[v.ph] ? `<div class="stage" data-r="${v.r}" style="${col(v.r)}"><img src="${PIX[v.ph]}" width="872" height="404" alt=""></div>` : v.neuf ? `<div class="stage nophoto" data-r="${v.r}" style="${col(v.r)}"><span>${v.br}</span></div>` : `<div class="stage" data-r="${v.r}" style="${col(v.r)}"><img src="img/${v.id}.webp" width="872" height="404" alt="" ${lazy ? 'loading="lazy"' : ''}></div>`;
 
 /* ---------- état gardé sur l'appareil ---------- */
 const KEY = 'cote-onestate', GKEY = 'cote-onestate-garage';
@@ -268,7 +268,7 @@ const open = (v, g, t) => {
 <section data-tab="0"><p>Choisis une couleur, puis touche les emplacements.</p>
 <div id="d-parts">${picker(v)}</div></section>
 <section data-tab="1"><div class="f3"><label for="d-a">Prix d’achat<input id="d-a" inputmode="numeric" autocomplete="off" value="${val(c.a)}" placeholder="0"></label><label for="d-p">Coût des pièces<input id="d-p" inputmode="numeric" autocomplete="off" value="${val(c.p)}" placeholder="0"></label>${g ? `<label for="d-b">Acheté le<input id="d-b" type="datetime-local" value="${local(c.b || c.t)}"></label>` : ''}</div>
-<div class="ways" id="d-mode" role="radiogroup" aria-label="Où vendre">${[['c','Marché, prix conseillé','Il faut trouver l’acheteur'],['x2','Au x2','Pendant l’événement Liquidation'],['etat','À l’État','Tout de suite, sans acheteur'],['moi','Marché, à mon prix','']].map(([m, t, n]) => `<button role="radio" data-m="${m}"><span><b>${t}</b><small>${n}</small></span><span class="bg"></span></button>`).join('')}</div>
+<div class="ways" id="d-mode" role="radiogroup" aria-label="Où vendre">${[['c','Marché, prix conseillé','Il faut trouver l’acheteur'],['x2','Au x2','Pendant la Liquidation'],['etat','À l’État','Tout de suite, sans acheteur'],['moi','Marché, à mon prix','']].map(([m, t, n]) => `<button role="radio" data-m="${m}"><span><b>${t}</b><small>${n}</small></span><span class="bg"></span></button>`).join('')}</div>
 <label for="d-s" id="d-sw">Mon prix de vente<input id="d-s" inputmode="numeric" autocomplete="off" value="${val(c.s)}" placeholder="0"></label>
 <div class="gain" id="d-gain" aria-live="polite"></div>${g ? '' : '<button class="ghost" id="d-of" style="margin-top:14px">Vérifier une offre reçue</button>'}</section>
 <section data-tab="2"><div class="ann"><label for="d-km">Kilométrage<input id="d-km" inputmode="numeric" autocomplete="off" value="${val(c.km)}" placeholder="0"></label><label for="d-ad">Texte<textarea id="d-ad" readonly></textarea></label></div><button class="pri" id="d-copy">Copier l’annonce</button></section>
@@ -278,12 +278,16 @@ ${g ? '' : `<section data-tab="3"><h3>Au même niveau de prix</h3><div class="ne
 <section data-tab="3" class="src">${v.vieux ? '<p class="note">Relevé entre décembre 2025 et février 2026 : prix et statistiques à revérifier en jeu.</p>' : v.maj ? `<p class="note">${v.neuf ? 'Ajouté' : 'Corrigé'} le ${new Date(v.maj).toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'})}${v.par ? ` par ${v.par}` : ''}.</p>` : ''}${g ? '' : `<div class="ed acts"><button class="ghost" id="d-ed">Corriger cette fiche</button>${TEAM && E.all[v.id] ? `<button class="ghost" data-hist="${v.id}">Historique</button>` : ''}</div>`}</section>
 </div></div>
 <div class="df"><p id="d-foot"></p>${g ? '<button class="ghost" id="d-del">Supprimer</button><button class="pri" id="d-done">Terminé</button>' : `<button class="ib" data-cmp="${v.id}" aria-pressed="${S.cmp.includes(v.id)}" aria-label="Comparer ${v.nom}">${I.cmp}</button><button class="pri" id="d-add">Ajouter au garage</button>`}</div>`;
+  const db = $$('.db', F)[0]; db.onscroll = () => F.classList.toggle('sc', db.scrollTop > 60); F.classList.remove('sc');
   tab(cur.tab); upd(); if (!F.open) F.showModal(); $('fn').focus({preventScroll:true}); $$('.db', F)[0].scrollTop = 0;
 };
+let lastP = null; // le prix défile de l'ancienne à la nouvelle valeur quand on change les pièces
+const roll = (id, to) => { const el = $$('.k b', $('d-pp'))[0], from = lastP?.id === id ? lastP.n : to; lastP = {id, n:to}; if (from === to || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const t0 = performance.now(), go = t => { if (!el.isConnected) return; const k = Math.min(1, (t - t0) / 380), e = 1 - (1 - k) ** 3; el.textContent = f(from + (to - from) * e); if (k < 1) requestAnimationFrame(go) }; el.textContent = f(from); requestAnimationFrame(go) };
 const upd = () => {
   const {v} = cur, c = C(), a = add(v, c), n = c.sl.filter(Boolean).length, s = sale(v, c), fr = fee(s, c.mode);
   $('d-pp').innerHTML = `<div class="k">Prix conseillé${n ? ` avec ${pl(n, 'pièce')}` : ''}<b>${f(v.c + a)}</b></div><div>Minimum<b>${f(v.min + a)}</b></div><div>Au x2<b>${f(x2(v, a))}</b></div><div>Maximum<b>${f(v.max + a)}</b></div>`;
-  paint($('d-parts'), v, c);
+  roll(v.id, v.c + a); paint($('d-parts'), v, c);
   const mise = num(c.a) + num(c.p);
   $$('#d-mode button').forEach(b => { const m = b.dataset.m, p = m === 'moi' ? num(c.s) : price(v, m, a), net = p - fee(p, m); b.setAttribute('aria-checked', m === c.mode); if (m === 'moi') $$('small', b)[0].textContent = p ? `Affiché ${f(p)}` : 'Tu choisis le montant';
     b.lastChild.innerHTML = p ? `<b>${f(net)}</b>${num(c.a) ? `<small class="${net < mise ? 'bad' : 'good'}">${net < mise ? '−' : '+'}${f(Math.abs(net - mise))}</small>` : '<small>reçu</small>'}` : '' }); $('d-sw').hidden = c.mode !== 'moi';
@@ -342,8 +346,8 @@ const totals = L => { const st = L.filter(x => !x.sold), so = L.filter(x => x.so
 const garage = () => {
   bilan(); const L = items(), el = $('gar');
   if (!L.length) { el.innerHTML = '<div class="empty"><h2>Ton garage est vide</h2><p>Ouvre une fiche, monte tes pièces, entre ton prix d’achat, puis touche « Ajouter au garage ».</p><button class="pri" data-find>Chercher ma voiture</button></div>'; return }
-  const row = x => `<article class="gi" data-k="${x.k}">${stage(x.v)}<div class="h"><h3>${x.sold ? x.v.nom : `<button data-a="edit">${x.v.nom}</button>`}</h3>${x.sold ? `<label class="sd" for="sd-${x.k}">Vendu le<input id="sd-${x.k}" data-sd type="date" value="${local(soldAt(x.g)).slice(0, 10)}"></label>` : ''}<small>${partsTxt(x.g)[0].toUpperCase() + partsTxt(x.g).slice(1)}, ${f(num(x.g.km))} km</small>${pips(x.g)}${x.sold ? '' : `<p class="cd">${waitTxt(x.g)}</p>`}</div>
-<div class="v">Mise<b>${x.cost ? f(x.cost) : 'À entrer'}</b></div><div class="v">${x.sold ? `<label for="sp-${x.k}">Vendu à<input id="sp-${x.k}" data-sp inputmode="numeric" autocomplete="off" value="${val(x.g.sp)}"></label><label class="fr"><input type="checkbox" data-fr ${x.mk ? 'checked' : ''}>Frais 5 %</label>` : `Vente ${{c:'au conseillé', x2:'au x2', etat:'à l’État', moi:'à ton prix'}[x.g.mode]}<b>${x.s ? f(x.s) : 'À entrer'}</b>${x.fr ? `<small>Frais : ${f(x.fr)}</small>` : ''}`}</div><div class="v">${x.sold ? 'Bénéfice' : 'Bénéfice attendu'}<span data-m>${x.m === null ? '<b>…</b>' : gain(x.m)}</span></div>
+  const row = x => `<article class="gi" data-k="${x.k}" style="${col(x.v.r)}">${stage(x.v)}<div class="h"><h3>${x.sold ? x.v.nom : `<button data-a="edit">${x.v.nom}</button>`}</h3>${x.sold ? `<label class="sd" for="sd-${x.k}">Vendu le<input id="sd-${x.k}" data-sd type="date" value="${local(soldAt(x.g)).slice(0, 10)}"></label>` : ''}<small>${partsTxt(x.g)[0].toUpperCase() + partsTxt(x.g).slice(1)}, ${f(num(x.g.km))} km</small>${pips(x.g)}${x.sold ? '' : `<p class="cd">${waitTxt(x.g)}</p><i class="pg" style="--w:${Math.max(3, Math.min(100, 100 - (freeAt(x.g) - Date.now()) / (WAIT[x.v.r] * 864e3)))}%"></i>`}</div>
+<div class="v">Mise<b>${x.cost ? f(x.cost) : 'À entrer'}</b></div><div class="v">${x.sold ? `<label for="sp-${x.k}">Vendu à<input id="sp-${x.k}" data-sp inputmode="numeric" autocomplete="off" value="${val(x.g.sp)}"></label><label class="fr"><input type="checkbox" data-fr ${x.mk ? 'checked' : ''}>Frais 5 %</label>` : `${{c:'Au conseillé', x2:'Au x2', etat:'À l’État', moi:'À ton prix'}[x.g.mode]}<b>${x.s ? f(x.s) : 'À entrer'}</b>${x.fr ? `<small>Frais : ${f(x.fr)}</small>` : ''}`}</div><div class="v">Bénéfice<span data-m>${x.m === null ? '<b>…</b>' : gain(x.m)}</span></div>
 <div class="acts">${x.sold ? '<button class="ghost" data-a="back">Remettre en stock</button><button class="ghost" data-a="del">Supprimer</button>' : `<button class="${freeAt(x.g) <= Date.now() ? 'pri' : 'ghost'}" data-a="sold">Vendu</button><button class="ghost" data-a="edit">Prix et pièces</button><button class="ghost" data-a="ann">Annonce</button>`}</div></article>`;
   const st = L.filter(x => !x.sold).sort((a, b) => freeAt(a.g) - freeAt(b.g)), so = L.filter(x => x.sold), n = st.filter(x => freeAt(x.g) <= Date.now()).length;
   el.innerHTML = `<div class="tot" id="g-tot">${totals(L)}</div><button class="ghost gadd" data-find>Ajouter une voiture</button>${st.length ? `<h2 class="gh">En stock</h2><p class="gn">${n === st.length ? 'Tout est revendable maintenant.' : n ? `${n} sur ${st.length} ${n > 1 ? 'sont revendables' : 'est revendable'} maintenant.` : 'Rien n’est encore revendable.'}</p>${st.map(row).join('')}` : ''}${so.length ? `<h2 class="gh">Vendus</h2>${so.map(row).join('')}` : ''}`;
@@ -414,8 +418,8 @@ const offUpd = () => {
     : ['bad', 'Trop cher', 'Même revendue au prix conseillé, tu perds de l’argent une fois les frais payés.'];
   const row = (n, s, g = s) => { const m = g - p; return `<tr><th scope="row">${n}<small>${f(s)}${g < s ? `<br>Frais : ${f(s - g)}` : ''}</small></th><td>${p ? `${gain(m)}<small>${m < 0 ? '−' : '+'}${f(Math.abs(m) / p * 100)} %</small>` : '…'}</td><td><b>${f(lim(g))}</b></td></tr>` };
   $('of-res').innerHTML = `<h2 class="${k}">${h}</h2><p>${txt}</p>
-<table class="ot"><thead><tr><th scope="col">Si tu revends</th><th scope="col">Tu gagnes</th><th scope="col">Ne dépasse pas</th></tr></thead><tbody>${row('Au x2', xx)}${row('Au conseillé', c, nc)}</tbody></table>
-<p class="note">« Ne dépasse pas » : le prix d’achat maximum pour gagner ${num(o.t)} %.</p>
+<table class="ot"><thead><tr><th scope="col">Si tu revends</th><th scope="col">Tu gagnes</th><th scope="col">Achat max</th></tr></thead><tbody>${row('Au x2', xx)}${row('Au conseillé', c, nc)}</tbody></table>
+<p class="note">« Achat max » : ne paie pas plus pour gagner ${num(o.t)} %.</p>
 ${p >= lo && p <= hi ? `<button class="pri" id="of-add">Je l’achète : ajouter au garage</button>` : ''}`;
 };
 $('of-q').addEventListener('input', e => {
@@ -468,7 +472,7 @@ W.addEventListener('change', async e => {
   live(); $('e-ok').disabled = false;
   const miss = [!o.c && 'le prix', !v && !names[0] && 'le nom', !v && !o.r && 'la rareté', ...Object.keys(STATS).filter(k => !o[k]).map(k => STATS[k].toLowerCase())].filter(Boolean);
   say(`${other ? `Attention, la capture montre ${hit.nom}, pas ${v.nom}. ` : ''}${v && !other ? `${v.nom} est déjà sur le site : tu corriges sa fiche${o.c && o.c !== old ? ` (${f(old)} devient ${f(o.c)})` : ', le prix est le même'}. ` : ''}${miss.length ? `Je n’ai pas pu lire : ${miss.join(', ')}. ` : ''}${o.c && !o.sure ? 'Le prix est peut-être faux : vérifie qu’aucune pièce n’est montée. ' : ''}Compare avec ta capture avant d’enregistrer.`, other || miss.length || !o.sure);
-  if (o.photo && (!v || v.neuf) && /^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(o.photo)) { W.pic = o.photo; $('e-lu').insertAdjacentHTML('afterend', `<div class="stage" id="e-pic"><img src="${o.photo}" width="872" height="404" alt="Photo du véhicule"></div>`); const paint = () => { $('e-pic').style = col(v ? v.r : $('e-r').value) }; paint(); $('e-r')?.addEventListener('change', paint) }
+  if (o.photo && (!v || v.neuf) && /^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(o.photo)) { W.pic = o.photo; $('e-lu').insertAdjacentHTML('afterend', `<div class="stage" id="e-pic" data-r="${v ? v.r : $('e-r').value}"><img src="${o.photo}" width="872" height="404" alt="Photo du véhicule"></div>`); const paint = () => { const k = v ? v.r : $('e-r').value; $('e-pic').style = col(k); $('e-pic').dataset.r = k }; paint(); $('e-r')?.addEventListener('change', paint) }
   $('e-lu').scrollIntoView({block:'nearest'});
 });
 W.addEventListener('input', live); W.addEventListener('focusout', e => { if (e.target.matches('[inputmode]')) e.target.value = val(e.target.value) });
@@ -656,6 +660,8 @@ document.addEventListener('keydown', e => { if (e.key === '/' && !e.target.match
 setInterval(() => { if (view === 'garage' && !cur && !$('gar').contains(document.activeElement)) garage(); else if (cur?.g) $$('#d-wait span')[0].innerHTML = waitTxt(C()).replace('<br>', ', '); strip() }, 3e4);
 if (!S.v3) { S.v3 = 1; if (innerWidth < 761) S.view = 'l'; save() }
 S.of = {...D0.of, ...S.of}; S.bu = {...D0.bu, ...S.bu}; $('bu-b').value = S.bu.b; $('bu-k').value = S.bu.k; $('bu-n').checked = S.bu.n;
+const look = t => { document.documentElement.dataset.theme = t; $$('meta[name=theme-color]').forEach(m => { m.content = t === 'dark' ? '#08080b' : '#ffffff'; m.removeAttribute('media') }); $$('#look button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)) };
+look(S.look === 'light' ? 'light' : 'dark'); $('look').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.look = b.dataset.t; save(); look(S.look) } });
 const refresh = () => { compose(); records(); brands(); names(); rules(); filters(); list(); cmp(); badges(); if (!$('gar').contains(document.activeElement)) garage(); if (base === 'offre') offer(); if (base === 'budget') budget() };
 refresh(); route(); connect(); team.start?.();
 $('nav').addEventListener('click', e => { const a = e.target.closest('a'); if (a && a.dataset.v === view && !F.open) scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}) });
