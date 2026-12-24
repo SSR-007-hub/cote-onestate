@@ -114,9 +114,11 @@ const norm = c => {
 };
 const add = (v, c) => c.sl.reduce((a, k) => a + (k ? P[k][v.t] : 0), 0);
 const x2 = (v, a = 0) => Math.round(v.min * BONUS + a * BONUSP);
-const price = (v, k, a = 0) => k === 'x2' ? x2(v, a) : v[k] + a;
+const state = (v, a = 0) => Math.round(v.min * .5 + a * .3238342); // prix de l'État, déduit des mêmes captures que le x2
+const price = (v, k, a = 0) => k === 'x2' ? x2(v, a) : k === 'etat' ? state(v, a) : v[k] + a;
 const FRAIS = .05; // frais de vente du marché automobile, sur le prix affiché ; rien n'est affiché pour la vente au x2
-const fee = (s, m) => m === 'x2' ? 0 : Math.round(s * FRAIS);
+const direct = m => m === 'x2' || m === 'etat'; // vendu au jeu : aucun frais affiché
+const fee = (s, m) => direct(m) ? 0 : Math.round(s * FRAIS);
 const sale = (v, c) => c.mode === 'moi' ? num(c.s) : price(v, c.mode, add(v, c));
 const count = c => c.sl.reduce((o, k) => (k && (o[k] = (o[k] || 0) + 1), o), {});
 const partsTxt = c => {
@@ -146,23 +148,28 @@ const nFilt = () => !!S.fav + S.rs.length + S.ts.length + !!S.br + !!(num(S.pmin
 // force d'un mot face aux mots d'un véhicule : exact, début, morceau, puis faute de frappe
 const lev = (a, b) => { let p = Array.from({length:b.length + 1}, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j-1] + 1, p[j-1] + (a[i-1] !== b[j-1])); p = q } return p[b.length] };
 const near = (w, T) => { const n = w.length; return T.includes(w) ? 4 + n : n > 1 && T.some(x => x.startsWith(w)) ? n : n > 2 && T.some(x => x.includes(w)) ? n / 2 : n > 3 && T.some(x => x.length > 3 && lev(w, x) <= (n > 6 ? 2 : 1)) ? n * .4 : 0 };
+let ask = {words:[], sl:null, p:0}; // ce que la recherche a compris : nom, pièces, prix
+const plus = v => ask.sl ? add(v, ask) : 0;
+const parse = () => { if (!S.q.trim()) { ask = {words:[], sl:null, p:0}; return } const r = read(S.q), w = [...r.words]; if (w.length > 1 && [...Object.keys(COLOR), 'full', 'sans', 'stock', 'suspension'].some(x => x.startsWith(w.at(-1)))) w.pop(); ask = {words:w, sl:r.sl, p:r.p} };
 const filtered = () => {
-  const lo = num(S.pmin), hi = num(S.pmax) || Infinity, words = plain(S.q).split(/\s+/).filter(Boolean), k = S.sort;
-  const ok = h => cars.filter(v => { const p = price(v, S.base);
+  parse(); const lo = num(S.pmin), hi = num(S.pmax) || Infinity, words = ask.words, k = S.sort;
+  const ok = h => cars.filter(v => { const p = price(v, S.base, plus(v));
     return (!S.fav || isFav(v)) && (!S.rs.length || S.rs.includes(v.r)) && (!S.ts.length || S.ts.includes(v.t)) && (!S.br || v.br === S.br) && p >= lo && p <= hi && v.vit >= S.vit && words.every(w => h(v, w)) });
   let L = ok((v, w) => v.w.some(x => x.includes(w)) || v.al.some(x => x.startsWith(w))); if (!L.length && words.length) L = ok((v, w) => near(w, [...v.w, ...v.al]) > 0); // sinon, on accepte une faute de frappe
-  return L.sort((a, b) => k === 'nom' ? a.nom.localeCompare(b.nom) : k === 'ca' ? price(a, S.base) - price(b, S.base) : k === 'cd' ? price(b, S.base) - price(a, S.base) : b[k] - a[k] || b.c - a.c);
+  return L.sort((a, b) => k === 'nom' ? a.nom.localeCompare(b.nom) : k === 'ca' ? price(a, S.base, plus(a)) - price(b, S.base, plus(b)) : k === 'cd' ? price(b, S.base, plus(b)) - price(a, S.base, plus(a)) : b[k] - a[k] || b.c - a.c);
 };
 const more1 = '<div class="miss ed"><p>Il manque un véhicule du jeu ?</p><button class="ghost" data-new>Ajouter un véhicule</button></div>';
 const list = () => {
   shown = filtered(); const n = nFilt(), b = S.base, o = b === 'c' ? 'x2' : 'c', st = SORTS[S.sort];
-  $('count').textContent = shown.length === cars.length ? `${cars.length} véhicules` : `${pl(shown.length, 'véhicule')} sur ${cars.length}`;
+  $('count').textContent = shown.length === cars.length ? `${cars.length} véhicules` : `${shown.length} sur ${cars.length}`;
   $('f-n').textContent = n || ''; $('f-ok').textContent = shown.length ? `Voir ${pl(shown.length, 'véhicule')}` : 'Aucun résultat'; $('f-reset').disabled = !n && !S.q;
+  const n1 = ask.sl?.some(Boolean), one = shown.length === 1 || (shown.length && ask.words.length) ? shown[0] : null;
+  $('hint').hidden = !(n1 || ask.p); $('hint').innerHTML = `${n1 ? `<span>Prix avec <b>${partsTxt(ask)}</b></span>` : ''}${ask.p && one ? `<button class="ghost" data-off="${one.id}">Vérifier ${one.nom} à ${short(ask.p)}</button>` : ''}`;
   const g = $('grid'); g.className = shown.length ? S.view : '';
   g.innerHTML = !shown.length ? `<div class="empty"><h2>Aucun véhicule ne correspond</h2><p>${S.fav && !Object.keys(H.items).length ? 'Tu n’as pas encore de favori. Touche l’étoile dans une fiche pour en ajouter un.' : 'Élargis la fourchette de prix ou retire un filtre.'}</p><div class="acts"><button class="pri" data-reset>Tout effacer</button><button class="ghost ed" data-new>Ajouter un véhicule absent</button></div></div>`
-  : S.view === 'g' ? shown.map((v, i) => `<article class="car">${stage(v, i > 7)}<h3><a href="#${slug(v)}">${v.nom}</a>${isFav(v) ? `<span class="fv" title="Favori">${I.star}</span>` : ''}</h3><b class="p">${f(price(v, b))}</b><small>${BASE[o]} : ${f(price(v, o))}</small><small>${R[v.r]}, ${T[v.t].toLowerCase()}${st ? `, <b>${st.toLowerCase()} ${v[S.sort]}</b>` : ''}</small>${cmpBtn(v)}</article>`).join('') + more1
+  : S.view === 'g' ? shown.map((v, i) => `<article class="car">${stage(v, i > 7)}<h3><a href="#${slug(v)}">${v.nom}</a>${isFav(v) ? `<span class="fv" title="Favori">${I.star}</span>` : ''}</h3><b class="p">${f(price(v, b, plus(v)))}</b><small>${BASE[o]} : ${f(price(v, o, plus(v)))}</small><small>${R[v.r]}, ${T[v.t].toLowerCase()}${st ? `, <b>${st.toLowerCase()} ${v[S.sort]}</b>` : ''}</small>${cmpBtn(v)}</article>`).join('') + more1
   : `<div class="row hd"><span></span><button data-h="nom" class="${S.sort === 'nom' ? 'up' : ''}">Véhicule</button>${Object.entries(BASE).map(([k, t]) => `<button data-h="${k}" class="${k === b || k === o ? '' : 'o'} ${k === b && S.sort === 'cd' ? 'dn' : k === b && S.sort === 'ca' ? 'up' : ''}">${t}</button>`).join('')}<button data-h="${st ? S.sort : 'vit'}" class="o ${st ? 'dn' : ''}">${{vit:'Vitesse', pui:'Puiss.', acc:'Accél.', man:'Maniab.', fre:'Frein.', note:'Note'}[st ? S.sort : 'vit']}</button><span></span></div>` +
-    shown.map((v, i) => `<article class="row">${stage(v, i > 9)}<div><h3><a href="#${slug(v)}">${v.nom}</a></h3><small>${R[v.r]}, ${T[v.t].toLowerCase()}</small></div>${Object.keys(BASE).map(k => `<b class="${k === b ? 'on' : k === o ? '' : 'o'}">${f(price(v, k))}</b>`).join('')}<b class="o">${v[st ? S.sort : 'vit']}</b>${cmpBtn(v)}</article>`).join('') + more1;
+    shown.map((v, i) => `<article class="row">${stage(v, i > 9)}<div><h3><a href="#${slug(v)}">${v.nom}</a>${isFav(v) ? `<span class="fv" title="Favori">${I.star}</span>` : ''}</h3><small>${st ? `${st} : <b>${v[S.sort]}</b>` : `${R[v.r]}, ${T[v.t].toLowerCase()}`}</small></div>${Object.keys(BASE).map(k => `<b class="${k === b ? 'on' : k === o ? '' : 'o'}">${f(price(v, k, plus(v)))}${k === b ? `<small>${BASE[o]} : ${f(price(v, o, plus(v)))}</small>` : ''}</b>`).join('')}<b class="o">${v[st ? S.sort : 'vit']}</b>${cmpBtn(v)}</article>`).join('') + more1;
 };
 const opt = (k, t, n, on, c) => `<button type="button" data-k="${k}" aria-pressed="${on}" ${c ? `style="${col(c)}"` : ''}>${t}<span>${n}</span></button>`;
 const filters = () => {
@@ -189,23 +196,16 @@ $('view').addEventListener('click', e => { const b = e.target.closest('button');
 $('f-reset').addEventListener('click', reset);
 const sheet = on => { $('filt').classList.toggle('on', on); document.body.style.overflow = on ? 'hidden' : ''; $(on ? 'f-close' : 'f-open').focus() };
 $('f-open').addEventListener('click', () => sheet(true)); for (const i of ['f-close','f-ok']) $(i).addEventListener('click', () => sheet(false));
-$('grid').addEventListener('click', e => { if (e.target.closest('[data-reset]')) return reset(); const h = e.target.closest('[data-h]')?.dataset.h; if (!h) return;
+$('hint').addEventListener('click', e => { const b = e.target.closest('[data-off]'); if (!b) return; Object.assign(S.of, {id:b.dataset.off, sl:ask.sl ? [...ask.sl] : Array(8).fill(''), p:String(ask.p)}); save(); $('of-q').value = ''; go('offre') });
+$('grid').addEventListener('click', e => { if (e.target.closest('[data-reset]')) return reset();
+  const link = e.target.closest('a[href]'); if (link && ask.sl) { const v = bySlug[link.hash.slice(1)]; if (v) { norm(S.calc[v.id] ??= {}).sl = [...ask.sl]; save() } } const h = e.target.closest('[data-h]')?.dataset.h; if (!h) return;
   if (BASE[h]) { S.sort = S.base === h && S.sort === 'cd' ? 'ca' : 'cd'; S.base = h } else S.sort = S.sort === h ? 'cd' : h; save(); filters(); list(); $$(`#grid [data-h="${h}"]`)[0]?.focus() });
 
 /* ---------- records, en tête du catalogue ---------- */
 let recs = {}; const records = () => { recs = Object.entries({c:'la plus chère', vit:'la plus rapide', pui:'la plus puissante', acc:'la meilleure accélération', man:'la plus maniable'}).reduce((o, [k, t]) => {
   const m = Math.max(...cars.map(v => v[k])), w = cars.filter(v => v[k] === m); if (w.length === 1) (o[w[0].id] ??= []).push(t); return o }, {});
-  if (!Array.isArray(S.cmp)) S.cmp = Object.keys(recs).slice(0, 3); S.cmp = S.cmp.filter(i => byId[i]);
-  $('hrec').innerHTML = Object.entries(recs).map(([id, t]) => { const s = t.length > 1 ? `${t.slice(0, -1).join(', ')} et ${t.at(-1)}` : t[0]; return `<button data-id="${id}"><b>${byId[id].nom}</b><span>${s[0].toUpperCase() + s.slice(1)}</span></button>` }).join('');
+  if (!Array.isArray(S.cmp)) S.cmp = []; S.cmp = S.cmp.filter(i => byId[i]);
 };
-const hero = (id, roll) => {
-  const v = byId[id]; $('hero').style = col(v.r); $('hcar').dataset.id = id; $('hcar').setAttribute('aria-label', `Ouvrir la fiche ${v.nom}`);
-  $('hcar').innerHTML = v.neuf && !PIX[v.ph] ? '' : `<img ${roll ? 'class="roll"' : ''} src="${v.neuf ? PIX[v.ph] : `img/${id}.webp`}" width="872" height="404" alt="${v.nom}">`;
-  $$('#hrec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
-};
-$('hrec').addEventListener('click', e => { const b = e.target.closest('button'); if (b) hero(b.dataset.id, true) });
-$('hcar').addEventListener('click', e => go(slug(byId[e.currentTarget.dataset.id])));
-
 /* ---------- comparateur ---------- */
 const badges = () => { $('n-cmp').textContent = S.cmp.length || ''; $('n-gar').textContent = Object.values(G.items).filter(g => g.st !== 'vendu' && byId[g.id]).length || ''; strip() };
 const toggleCmp = id => {
@@ -214,8 +214,8 @@ const toggleCmp = id => {
 };
 const doneCmp = () => { save(); badges(); $$('[data-cmp]').forEach(b => b.setAttribute('aria-pressed', S.cmp.includes(b.dataset.cmp))); cmp() };
 const cmp = () => {
-  const L = S.cmp.map(i => byId[i]); $('c-clear').disabled = !L.length;
-  if (!L.length) { $('cmp').innerHTML = '<div class="empty"><h2>Rien à comparer pour l’instant</h2><p>Cherche un véhicule ci-dessus, ou touche le bouton en haut à droite d’une photo du catalogue.</p><button class="pri" data-go="catalogue">Ouvrir le catalogue</button></div>'; return }
+  const L = S.cmp.map(i => byId[i]); $('c-clear').hidden = !L.length;
+  if (!L.length) { $('cmp').innerHTML = '<div class="empty"><h2>Rien à comparer pour l’instant</h2><p>Cherche un véhicule ci-dessus, ou ouvre une fiche et touche l’icône à barres en bas.</p><button class="pri" data-go="catalogue">Ouvrir le catalogue</button></div>'; return }
   const kp = S.cp.split(':'), aa = v => S.cp ? P[kp[0]][v.t] * kp[1] : 0; $('c-p').value = S.cp;
   const line = (t, g, best, bar) => { const x = L.map(g), m = best > 0 ? Math.max(...x) : Math.min(...x), top = bar ? Math.max(...cars.map(g)) : 0;
     return `<tr><th scope="row">${t}</th>${L.map((v, i) => `<td class="${best && L.length > 1 && x[i] === m ? 'best' : ''}" style="${col(v.r)}">${typeof x[i] === 'number' ? f(x[i]) : x[i]}${bar ? `<i style="--w:${x[i] / top * 100}%"></i>` : ''}</td>`).join('')}</tr>` };
@@ -230,13 +230,14 @@ $('c-add').addEventListener('keydown', e => { if (e.key !== 'Enter') return; con
 $('c-clear').addEventListener('click', () => { const old = S.cmp; S.cmp = []; doneCmp(); toast('Comparateur vidé', 'Annuler', () => { S.cmp = old; doneCmp() }) });
 
 /* ---------- choix des pièces (fiche et offre) ---------- */
-const picker = v => `<div class="pal" role="radiogroup" aria-label="Couleur de pièce">${Object.entries(P).map(([k, a]) => `<button role="radio" data-p="${k}" style="${col(k)}">${a[0]}<small>+${f(a[v.t])}</small></button>`).join('')}</div>
+const picker = v => `<div class="pal" role="radiogroup" aria-label="Couleur de pièce">${Object.entries(P).map(([k, a]) => `<button role="radio" data-p="${k}" style="${col(k)}" aria-label="${a[0]}, plus ${f(a[v.t])}">${a[4][0].toUpperCase() + a[4].slice(1)}<small>+${short(a[v.t])}</small></button>`).join('')}</div>
 <div class="sls">${SLOTS[v.t === 3 ? 'moto' : 'auto'].map((n, i) => `<button data-s="${i}">${I[n]}<span>${n}</span></button>`).join('')}</div>
-<div class="acts"><button class="ghost" data-fill="8">Tout remplir</button><button class="ghost" data-fill="6">Sans suspensions</button><button class="ghost" data-fill="0">Vider</button></div><p class="sum"></p>`;
+<div class="acts"><button class="ghost" data-fill="8"></button><button class="ghost" data-fill="6"></button><button class="ghost" data-fill="0">Vider</button></div><p class="sum"></p>`;
 const paint = (root, v, c) => {
   const n = c.sl.filter(Boolean).length;
   $$('.pal button', root).forEach(b => b.setAttribute('aria-checked', b.dataset.p === S.pc));
   $$('.sls button', root).forEach((b, i) => { const k = c.sl[i]; b.style = k ? col(k) : ''; b.setAttribute('aria-pressed', !!k); b.setAttribute('aria-label', `${$$('span', b)[0].textContent}${[3,5].includes(i) ? ' 2' : ''} : ${k ? P[k][0] : 'vide'}`) });
+  $$('[data-fill]', root).forEach(b => { if (b.dataset.fill !== '0') b.textContent = b.dataset.fill === '8' ? `Full ${P[S.pc][4]}` : `Full ${P[S.pc][4]} sans susp` });
   $$('.sum', root)[0].innerHTML = n ? `${pl(n, 'pièce')} sur 8 : <b>+${f(add(v, c))}</b> sur chaque prix.` : 'Aucune pièce : prix du véhicule seul.';
 };
 const pick = (d, c) => {
@@ -252,42 +253,46 @@ const F = $('fiche'); let cur = null;
 const local = t => new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 const C = () => cur.g ? G.items[cur.g] : (S.calc[cur.v.id] ??= {});
 const keep = () => { if (cur.g) touch(cur.g); else save() };
-const open = (v, g) => {
-  cur = {v, g}; const c = norm(C()), i = shown.indexOf(v), nav = !g && i >= 0 && shown.length > 1, empty = !v.vit && !v.pui;
+const TABS = ['Pièces','Vendre','Annonce','Infos'];
+const tab = i => { cur.tab = +i; $$('.jump button', F).forEach((b, j) => b.setAttribute('aria-selected', j === cur.tab)); $$('[data-tab]', F).forEach(x => { x.hidden = +x.dataset.tab !== cur.tab }) };
+const open = (v, g, t) => {
+  cur = {v, g, tab:t ?? (cur && !cur.g === !g ? cur.tab : g ? 1 : 0)}; const c = norm(C()), i = shown.indexOf(v), nav = !g && i >= 0 && shown.length > 1, empty = !v.vit && !v.pui;
   const near = cars.filter(x => x !== v).sort((a, b) => Math.abs(Math.log(a.c / v.c)) - Math.abs(Math.log(b.c / v.c))).slice(0, 4);
   F.style = col(v.r);
   F.innerHTML = `<div class="dh"><h2 id="fn" tabindex="-1">${v.nom}</h2><button class="ib st0" id="d-fav" aria-pressed="${isFav(v)}" aria-label="Favori">${I.star}</button>${nav ? `<button class="ib" id="d-prev" aria-label="Véhicule précédent">${I.prev}</button><button class="ib" id="d-next" aria-label="Véhicule suivant">${I.next}</button>` : ''}<button class="ib" id="d-x" aria-label="Fermer la fiche">${I.x}</button></div>
-<div class="db"><nav class="jump" aria-label="Aller à">${['Pièces','Marge','Annonce','Stats'].map((t, i) => `<button data-j="${i}">${t}</button>`).join('')}</nav><div class="dl">${stage(v, 0)}
-<div class="id"><b class="chip">${R[v.r]}${v.nom === 'Mathilde SR600' ? ' / Mystère' : ''}</b><span>${T[v.t]}, ${v.br}</span></div>
-<div class="pp" id="d-pp" aria-live="polite"></div>
-<p class="wait" id="d-wait"></p>
-${v.vieux ? '<p class="note">Relevé entre décembre 2025 et février 2026 : prix et statistiques à revérifier en jeu.</p>' : v.maj ? `<p class="note">${v.neuf ? 'Ajouté' : 'Corrigé'} le ${new Date(v.maj).toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'})}${v.par ? ` par ${v.par}` : ''}.</p>` : ''}${g ? '' : `<div class="ed acts"><button class="ghost" id="d-ed">Corriger cette fiche</button>${TEAM && E.all[v.id] ? `<button class="ghost" data-hist="${v.id}">Historique</button>` : ''}</div>`}</div>
+<div class="db"><div class="dl">${stage(v, 0)}
+<div class="id"><b class="chip">${R[v.r]}${v.nom === 'Mathilde SR600' ? ' / Mystère' : ''}</b><span>${T[v.t]}</span><span class="wait" id="d-wait"></span></div>
+<div class="pp" id="d-pp" aria-live="polite"></div></div>
 <div class="dr">
-<section><h3>Pièces montées</h3><p>Choisis une couleur, puis touche les emplacements.</p>
+<div class="jump" role="tablist">${TABS.map((t, i) => `<button role="tab" data-j="${i}">${t}</button>`).join('')}</div>
+<section data-tab="0"><p>Choisis une couleur, puis touche les emplacements.</p>
 <div id="d-parts">${picker(v)}</div></section>
-<section><h3>Marge</h3><div class="f3"><label for="d-a">Prix d’achat<input id="d-a" inputmode="numeric" autocomplete="off" value="${val(c.a)}" placeholder="0"></label><label for="d-p">Coût des pièces<input id="d-p" inputmode="numeric" autocomplete="off" value="${val(c.p)}" placeholder="0"></label>${g ? `<label for="d-b">Acheté le<input id="d-b" type="datetime-local" value="${local(c.b || c.t)}"></label>` : ''}</div>
-<div class="seg modes" id="d-mode" role="group" aria-label="Prix de vente"><button data-m="c">Conseillé</button><button data-m="x2">Au x2</button><button data-m="moi">Mon prix</button></div>
-<div class="f3" id="d-sw"><label for="d-s">Mon prix de vente<input id="d-s" inputmode="numeric" autocomplete="off" value="${val(c.s)}" placeholder="0"></label></div>
+<section data-tab="1"><div class="f3"><label for="d-a">Prix d’achat<input id="d-a" inputmode="numeric" autocomplete="off" value="${val(c.a)}" placeholder="0"></label><label for="d-p">Coût des pièces<input id="d-p" inputmode="numeric" autocomplete="off" value="${val(c.p)}" placeholder="0"></label>${g ? `<label for="d-b">Acheté le<input id="d-b" type="datetime-local" value="${local(c.b || c.t)}"></label>` : ''}</div>
+<div class="ways" id="d-mode" role="radiogroup" aria-label="Où vendre">${[['c','Marché, prix conseillé','Il faut trouver l’acheteur'],['x2','Au x2','Pendant l’événement Liquidation'],['etat','À l’État','Tout de suite, sans acheteur'],['moi','Marché, à mon prix','']].map(([m, t, n]) => `<button role="radio" data-m="${m}"><span><b>${t}</b><small>${n}</small></span><span class="bg"></span></button>`).join('')}</div>
+<label for="d-s" id="d-sw">Mon prix de vente<input id="d-s" inputmode="numeric" autocomplete="off" value="${val(c.s)}" placeholder="0"></label>
 <div class="gain" id="d-gain" aria-live="polite"></div>${g ? '' : '<button class="ghost" id="d-of" style="margin-top:14px">Vérifier une offre reçue</button>'}</section>
-<section><h3>Annonce pour le chat</h3><div class="ann"><label for="d-km">Kilométrage<input id="d-km" inputmode="numeric" autocomplete="off" value="${val(c.km)}" placeholder="0"></label><label for="d-ad">Texte<textarea id="d-ad" readonly></textarea></label></div><button class="ghost" id="d-copy">Copier l’annonce</button></section>
-<section><h3>Statistiques sans pièces</h3>${empty ? '<p>Pas encore relevées.</p>' : `<div class="ng"><b>${v.note}</b><span>Note générale sur 100, ${rank(v, 'note')}<small>Moyenne des cinq statistiques, comparées au meilleur véhicule.</small></span></div>`}${empty ? '' : Object.entries(STATS).map(([k, t]) => `<div class="st"><span>${t}</span><i style="--w:${v[k] / Math.max(...cars.map(x => x[k])) * 100}%"></i><b>${v[k]}</b><small>${rank(v, k)}</small></div>`).join('')}
+<section data-tab="2"><div class="ann"><label for="d-km">Kilométrage<input id="d-km" inputmode="numeric" autocomplete="off" value="${val(c.km)}" placeholder="0"></label><label for="d-ad">Texte<textarea id="d-ad" readonly></textarea></label></div><button class="pri" id="d-copy">Copier l’annonce</button></section>
+<section data-tab="3">${empty ? '<p>Pas encore relevées.</p>' : `<div class="ng"><b>${v.note}</b><span>Note générale sur 100, ${rank(v, 'note')}<small>Moyenne des cinq statistiques, comparées au meilleur véhicule.</small></span></div>`}${empty ? '' : Object.entries(STATS).map(([k, t]) => `<div class="st"><span>${t}</span><i style="--w:${v[k] / Math.max(...cars.map(x => x[k])) * 100}%"></i><b>${v[k]}</b><small>${rank(v, k)}</small></div>`).join('')}
 <dl style="margin-top:14px">${[...(v.moto ? [['Suspension avant', v.moto[0]], ['Suspension arrière', v.moto[1]]] : []), ['Notoriété pour l’acheter', v.niv], ['Réputation', f(v.rep)], ['Consommation', 10]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>
-${g ? '' : `<section><h3>Au même niveau de prix</h3><div class="near">${near.map(x => `<button data-near="${x.id}">${stage(x)}${x.nom}<small>${f(x.c)}</small></button>`).join('')}</div></section>`}
+${g ? '' : `<section data-tab="3"><h3>Au même niveau de prix</h3><div class="near">${near.map(x => `<button data-near="${x.id}">${stage(x)}${x.nom}<small>${f(x.c)}</small></button>`).join('')}</div></section>`}
+<section data-tab="3" class="src">${v.vieux ? '<p class="note">Relevé entre décembre 2025 et février 2026 : prix et statistiques à revérifier en jeu.</p>' : v.maj ? `<p class="note">${v.neuf ? 'Ajouté' : 'Corrigé'} le ${new Date(v.maj).toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'})}${v.par ? ` par ${v.par}` : ''}.</p>` : ''}${g ? '' : `<div class="ed acts"><button class="ghost" id="d-ed">Corriger cette fiche</button>${TEAM && E.all[v.id] ? `<button class="ghost" data-hist="${v.id}">Historique</button>` : ''}</div>`}</section>
 </div></div>
-<div class="df"><p id="d-foot"></p>${g ? '<button class="pri" id="d-done">Terminé</button>' : `<button class="ib" data-cmp="${v.id}" aria-pressed="${S.cmp.includes(v.id)}" aria-label="Comparer ${v.nom}">${I.cmp}</button><button class="pri" id="d-add">Ajouter au garage</button>`}</div>`;
-  upd(); if (!F.open) F.showModal(); $('fn').focus({preventScroll:true}); $$('.db', F)[0].scrollTop = 0;
+<div class="df"><p id="d-foot"></p>${g ? '<button class="ghost" id="d-del">Supprimer</button><button class="pri" id="d-done">Terminé</button>' : `<button class="ib" data-cmp="${v.id}" aria-pressed="${S.cmp.includes(v.id)}" aria-label="Comparer ${v.nom}">${I.cmp}</button><button class="pri" id="d-add">Ajouter au garage</button>`}</div>`;
+  tab(cur.tab); upd(); if (!F.open) F.showModal(); $('fn').focus({preventScroll:true}); $$('.db', F)[0].scrollTop = 0;
 };
 const upd = () => {
   const {v} = cur, c = C(), a = add(v, c), n = c.sl.filter(Boolean).length, s = sale(v, c), fr = fee(s, c.mode);
   $('d-pp').innerHTML = `<div class="k">Prix conseillé${n ? ` avec ${pl(n, 'pièce')}` : ''}<b>${f(v.c + a)}</b></div><div>Minimum<b>${f(v.min + a)}</b></div><div>Au x2<b>${f(x2(v, a))}</b></div><div>Maximum<b>${f(v.max + a)}</b></div>`;
   paint($('d-parts'), v, c);
-  $$('#d-mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === c.mode)); $('d-sw').hidden = c.mode !== 'moi';
+  const mise = num(c.a) + num(c.p);
+  $$('#d-mode button').forEach(b => { const m = b.dataset.m, p = m === 'moi' ? num(c.s) : price(v, m, a), net = p - fee(p, m); b.setAttribute('aria-checked', m === c.mode); if (m === 'moi') $$('small', b)[0].textContent = p ? `Affiché ${f(p)}` : 'Tu choisis le montant';
+    b.lastChild.innerHTML = p ? `<b>${f(net)}</b>${num(c.a) ? `<small class="${net < mise ? 'bad' : 'good'}">${net < mise ? '−' : '+'}${f(Math.abs(net - mise))}</small>` : '<small>reçu</small>'}` : '' }); $('d-sw').hidden = c.mode !== 'moi';
   const cost = num(c.a) + num(c.p), m = s - fr - cost, lo = v.min + a, hi = v.max + a;
   $('d-gain').innerHTML = !num(c.a) ? 'Entre ton prix d’achat pour voir ton bénéfice.' : !s ? 'Entre ton prix de vente.' :
-    `<b class="${m < 0 ? 'bad' : 'good'}">${m < 0 ? 'Perte' : 'Bénéfice'} : ${f(Math.abs(m))}</b>${f(Math.abs(m) / cost * 100)} % de ta mise de ${f(cost)}, en vendant ${f(s)}${fr ? `, moins ${f(fr)} de frais de vente (5 %)` : ''}.`;
-  if (s && (s < lo || s > hi)) $('d-gain').innerHTML += `<br>Le jeu n’accepte qu’un prix entre ${f(lo)} et ${f(hi)}.`;
+    `<b class="${m < 0 ? 'bad' : 'good'}">${m < 0 ? 'Perte' : 'Bénéfice'} : ${f(Math.abs(m))}</b>${f(Math.abs(m) / cost * 100)} % de ta mise de ${f(cost)}, en vendant ${f(s)}${fr ? `, moins ${f(fr)} de frais (5 %)` : ''}.${fr ? ` Au marché, tu ne perds rien à partir de <strong>${f(Math.ceil(cost / (1 - FRAIS)))}</strong>.` : ''}`;
+  if (s && !direct(c.mode) && (s < lo || s > hi)) $('d-gain').innerHTML += `<br>Le jeu n’accepte qu’un prix entre ${f(lo)} et ${f(hi)}.`;
   const r = cur.g ? freeAt(c) - Date.now() : 0;
-  $('d-wait').innerHTML = I.clock + `<span>${cur.g ? waitTxt(c) : `Revendable <b>${pl(WAIT[v.r], 'jour')}</b> après l’achat`}</span>`;
+  $('d-wait').innerHTML = I.clock + `<span>${cur.g ? waitTxt(c).replace('<br>', ', ') : `Délai de revente : <b>${pl(WAIT[v.r], 'jour')}</b>`}</span>`;
   $('d-ad').value = `Vends ${v.nom}, ${partsTxt(c)}, ${num(c.km)} km${s ? `, ${short(s)}` : ''}${r > 0 ? `, cooldown ${r > 864e5 ? `${Math.ceil(r / 864e5)}j` : `${Math.ceil(r / 36e5)}h`}` : ''}`;
   $('d-foot').innerHTML = `${n ? `Conseillé, ${partsTxt(c)}` : 'Conseillé, sans pièces'}<b>${f(v.c + a)}</b>`;
 };
@@ -297,12 +302,13 @@ F.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const c = C(), d = b.dataset;
   if (b.id === 'd-x' || b.id === 'd-done') return F.close();
   if (b.id === 'd-fav') { const k = cur.v.id; isFav(cur.v) ? H.drop(k) : H.set(k, {t:Date.now()}); b.setAttribute('aria-pressed', isFav(cur.v)); filters(); list(); return toast(isFav(cur.v) ? 'Ajouté à tes favoris' : 'Retiré de tes favoris') }
-  if (d.j) return $$('.dr>section', F)[d.j].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+  if (d.j) { tab(d.j); const j = $$('.jump', F)[0], x = $$('.db', F)[0]; if (j.getBoundingClientRect().top <= x.getBoundingClientRect().top + 1) x.scrollTop = $$('.dr', F)[0].offsetTop - x.offsetTop; return }
+  if (b.id === 'd-del') { const k = cur.g; F.close(); return drop(k) }
   if (b.id === 'd-ed') return editor(cur.v);
   if (b.id === 'd-prev') return step(-1); if (b.id === 'd-next') return step(1);
   if (d.near) return go(slug(byId[d.near]), true);
   if (b.id === 'd-copy') return copy($('d-ad'));
-  if (b.id === 'd-add') return addCar(cur.v, c);
+  if (b.id === 'd-add') { const v = cur.v, k = addCar(v, c, true); F.addEventListener('close', () => { go('garage'); setTimeout(() => { open(v, k, 1); if (!num(c.a)) $('d-a').focus({preventScroll:true}) }, 30) }, {once:true}); return F.close() }
   if (b.id === 'd-of') { Object.assign(S.of, {id:cur.v.id, sl:[...c.sl], p:''}); $('of-q').value = ''; $('of-sug').innerHTML = ''; save(); offer(); F.close(); return go('offre') }
   if (pick(d, c)) { save(); if (d.p) return upd() }
   else if (d.m) { c.mode = d.m; keep(); upd(); if (d.m === 'moi') $('d-s').focus(); return }
@@ -322,29 +328,29 @@ const copy = async t => {
 /* ---------- garage ---------- */
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const touch = k => { G.touch(k); badges() };
-const addCar = (v, c) => {
+const addCar = (v, c, quiet) => {
   const k = uid(); G.items[k] = {id:v.id, sl:[...c.sl], a:c.a || '', p:c.p || '', s:c.s || '', km:c.km || '', mode:c.mode, st:'stock', t:Date.now(), b:Date.now()}; touch(k); garage();
-  toast(`Ajouté au garage, revendable dans ${pl(WAIT[v.r], 'jour')}`, 'Voir', () => { F.close(); go('garage') });
+  toast(`Ajouté au garage, revendable dans ${pl(WAIT[v.r], 'jour')}`, ...(quiet ? [] : ['Voir', () => { F.close(); go('garage') }])); return k;
 };
 const drop = k => { const it = G.items[k]; G.drop(k); garage(); badges();
   toast(`${byId[it.id].nom} supprimé`, 'Annuler', () => { G.set(k, it); badges(); garage() }) };
 const pips = c => `<div class="pips" aria-hidden="true">${c.sl.map(k => `<i ${k ? `style="${col(k)}"` : ''}></i>`).join('')}</div>`;
 const gain = n => `<b class="${n < 0 ? 'bad' : 'good'}">${n < 0 ? '−' : '+'}${f(Math.abs(n))}</b>`;
-const items = () => Object.entries(G.items).filter(([, g]) => byId[g.id]).map(([k, g]) => { norm(g); const v = byId[g.id], cost = num(g.a) + num(g.p), sold = g.st === 'vendu', s = sold ? num(g.sp) : sale(v, g), mk = sold ? g.fr ?? (g.mode !== 'x2') : g.mode !== 'x2', fr = mk ? fee(s) : 0; return {k, g, v, cost, sold, s, fr, mk, m: num(g.a) ? s - fr - cost : null, val: v.c + add(v, g)} }).sort((a, b) => b.g.t - a.g.t);
+const items = () => Object.entries(G.items).filter(([, g]) => byId[g.id]).map(([k, g]) => { norm(g); const v = byId[g.id], cost = num(g.a) + num(g.p), sold = g.st === 'vendu', s = sold ? num(g.sp) : sale(v, g), mk = sold ? g.fr ?? !direct(g.mode) : !direct(g.mode), fr = mk ? fee(s) : 0; return {k, g, v, cost, sold, s, fr, mk, m: num(g.a) ? s - fr - cost : null, val: v.c + add(v, g)} }).sort((a, b) => b.g.t - a.g.t);
 const totals = L => { const st = L.filter(x => !x.sold), so = L.filter(x => x.sold), sum = (a, h) => a.reduce((t, x) => t + (h(x) || 0), 0);
-  return `<div>Valeur conseillée, pièces comprises<b>${f(sum(st, x => x.val))}</b></div><div>Argent investi<b>${f(sum(st, x => x.cost))}</b></div><div>Bénéfice attendu${st.some(x => x.m !== null) ? gain(sum(st, x => x.m)) : '<b>…</b>'}</div><div>Bénéfice déjà réalisé${so.length ? gain(sum(so, x => x.m)) : '<b>0</b>'}</div>` };
+  return `<div>Valeur conseillée<b>${f(sum(st, x => x.val))}</b></div><div>Argent investi<b>${f(sum(st, x => x.cost))}</b></div><div>Bénéfice attendu${st.some(x => x.m !== null) ? gain(sum(st, x => x.m)) : '<b>…</b>'}</div><div>Bénéfice déjà réalisé${so.length ? gain(sum(so, x => x.m)) : '<b>0</b>'}</div>` };
 const garage = () => {
   bilan(); const L = items(), el = $('gar');
-  if (!L.length) { el.innerHTML = '<div class="empty"><h2>Ton garage est vide</h2><p>Ouvre une fiche, monte tes pièces, entre ton prix d’achat, puis touche « Ajouter au garage ».</p><button class="pri" data-go="catalogue">Choisir un véhicule</button></div>'; return }
-  const row = x => `<article class="gi" data-k="${x.k}">${stage(x.v)}<div class="h"><h3>${x.v.nom}</h3>${x.sold ? `<label class="sd" for="sd-${x.k}">Vendu le<input id="sd-${x.k}" data-sd type="date" value="${local(soldAt(x.g)).slice(0, 10)}"></label>` : ''}<small>${partsTxt(x.g)[0].toUpperCase() + partsTxt(x.g).slice(1)}, ${f(num(x.g.km))} km</small>${pips(x.g)}${x.sold ? '' : `<p class="cd">${waitTxt(x.g)}</p>`}</div>
-<div class="v">Mise<b>${x.cost ? f(x.cost) : 'À entrer'}</b></div><div class="v">${x.sold ? `<label for="sp-${x.k}">Vendu à<input id="sp-${x.k}" data-sp inputmode="numeric" autocomplete="off" value="${val(x.g.sp)}"></label><label class="fr"><input type="checkbox" data-fr ${x.mk ? 'checked' : ''}>Frais 5 %</label>` : `Vente ${{c:'au conseillé', x2:'au x2', moi:'à ton prix'}[x.g.mode]}<b>${x.s ? f(x.s) : 'À entrer'}</b>${x.fr ? `<small>Frais : ${f(x.fr)}</small>` : ''}`}</div><div class="v">${x.sold ? 'Bénéfice' : 'Bénéfice attendu'}<span data-m>${x.m === null ? '<b>…</b>' : gain(x.m)}</span></div>
-<div class="acts">${x.sold ? '<button class="ghost" data-a="back">Remettre en stock</button>' : '<button class="ghost" data-a="edit">Modifier</button><button class="ghost" data-a="sold">Vendu</button>'}<button class="ghost" data-a="del">Supprimer</button></div></article>`;
-  const st = L.filter(x => !x.sold), so = L.filter(x => x.sold), n = st.filter(x => freeAt(x.g) <= Date.now()).length;
-  el.innerHTML = `<div class="tot" id="g-tot">${totals(L)}</div>${st.length ? `<h2 class="gh">En stock</h2><p class="gn">${n === st.length ? 'Tout est revendable maintenant.' : n ? `${n} sur ${st.length} ${n > 1 ? 'sont revendables' : 'est revendable'} maintenant.` : 'Rien n’est encore revendable.'}</p>${st.map(row).join('')}` : ''}${so.length ? `<h2 class="gh">Vendus</h2>${so.map(row).join('')}` : ''}`;
+  if (!L.length) { el.innerHTML = '<div class="empty"><h2>Ton garage est vide</h2><p>Ouvre une fiche, monte tes pièces, entre ton prix d’achat, puis touche « Ajouter au garage ».</p><button class="pri" data-find>Chercher ma voiture</button></div>'; return }
+  const row = x => `<article class="gi" data-k="${x.k}">${stage(x.v)}<div class="h"><h3>${x.sold ? x.v.nom : `<button data-a="edit">${x.v.nom}</button>`}</h3>${x.sold ? `<label class="sd" for="sd-${x.k}">Vendu le<input id="sd-${x.k}" data-sd type="date" value="${local(soldAt(x.g)).slice(0, 10)}"></label>` : ''}<small>${partsTxt(x.g)[0].toUpperCase() + partsTxt(x.g).slice(1)}, ${f(num(x.g.km))} km</small>${pips(x.g)}${x.sold ? '' : `<p class="cd">${waitTxt(x.g)}</p>`}</div>
+<div class="v">Mise<b>${x.cost ? f(x.cost) : 'À entrer'}</b></div><div class="v">${x.sold ? `<label for="sp-${x.k}">Vendu à<input id="sp-${x.k}" data-sp inputmode="numeric" autocomplete="off" value="${val(x.g.sp)}"></label><label class="fr"><input type="checkbox" data-fr ${x.mk ? 'checked' : ''}>Frais 5 %</label>` : `Vente ${{c:'au conseillé', x2:'au x2', etat:'à l’État', moi:'à ton prix'}[x.g.mode]}<b>${x.s ? f(x.s) : 'À entrer'}</b>${x.fr ? `<small>Frais : ${f(x.fr)}</small>` : ''}`}</div><div class="v">${x.sold ? 'Bénéfice' : 'Bénéfice attendu'}<span data-m>${x.m === null ? '<b>…</b>' : gain(x.m)}</span></div>
+<div class="acts">${x.sold ? '<button class="ghost" data-a="back">Remettre en stock</button><button class="ghost" data-a="del">Supprimer</button>' : `<button class="${freeAt(x.g) <= Date.now() ? 'pri' : 'ghost'}" data-a="sold">Vendu</button><button class="ghost" data-a="edit">Prix et pièces</button><button class="ghost" data-a="ann">Annonce</button>`}</div></article>`;
+  const st = L.filter(x => !x.sold).sort((a, b) => freeAt(a.g) - freeAt(b.g)), so = L.filter(x => x.sold), n = st.filter(x => freeAt(x.g) <= Date.now()).length;
+  el.innerHTML = `<div class="tot" id="g-tot">${totals(L)}</div><button class="ghost gadd" data-find>Ajouter une voiture</button>${st.length ? `<h2 class="gh">En stock</h2><p class="gn">${n === st.length ? 'Tout est revendable maintenant.' : n ? `${n} sur ${st.length} ${n > 1 ? 'sont revendables' : 'est revendable'} maintenant.` : 'Rien n’est encore revendable.'}</p>${st.map(row).join('')}` : ''}${so.length ? `<h2 class="gh">Vendus</h2>${so.map(row).join('')}` : ''}`;
 };
 $('gar').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const k = b.closest('.gi').dataset.k, g = G.items[k], v = byId[g.id];
-  if (b.dataset.a === 'edit') return open(v, k); if (b.dataset.a === 'del') return drop(k);
-  if (b.dataset.a === 'sold') { g.st = 'vendu'; g.fr = g.mode !== 'x2'; g.ts = Date.now(); g.sp = String(sale(v, g) || v.c + add(v, g)); toast(`${v.nom} marqué vendu`, 'Annuler', () => { g.st = 'stock'; touch(k); garage() }) } else g.st = 'stock';
+  if (b.dataset.a === 'edit') return open(v, k, 1); if (b.dataset.a === 'ann') return open(v, k, 2); if (b.dataset.a === 'del') return drop(k);
+  if (b.dataset.a === 'sold') { g.st = 'vendu'; g.fr = !direct(g.mode); g.ts = Date.now(); g.sp = String(sale(v, g) || v.c + add(v, g)); toast(`${v.nom} marqué vendu`, 'Annuler', () => { g.st = 'stock'; touch(k); garage() }) } else g.st = 'stock';
   touch(k); garage() });
 $('gar').addEventListener('change', e => { if (e.target.matches('[data-fr]')) { const k = e.target.closest('.gi').dataset.k; G.items[k].fr = e.target.checked; touch(k); garage(); return } if (!e.target.matches('[data-sd]')) return; const t = Date.parse(e.target.value + 'T12:00'); if (t) { const k = e.target.closest('.gi').dataset.k; G.items[k].ts = t; touch(k); bilan() } });
 $('gar').addEventListener('input', e => { if (!e.target.matches('[data-sp]')) return; const r = e.target.closest('.gi'), k = r.dataset.k; G.items[k].sp = e.target.value; touch(k); const L = items(), x = L.find(x => x.k === k); $$('[data-m]', r)[0].innerHTML = x.m === null ? '<b>…</b>' : gain(x.m); $('g-tot').innerHTML = totals(L); bilan() });
@@ -388,7 +394,7 @@ const read = txt => {
   const words = s.split(/[^a-z0-9.\-]+/).filter(w => w && !STOP.has(w));
   const score = v => words.reduce((t, w) => t + Math.max(near(w, v.w), near(w, v.al) * .8), 0);
   const L = words.length ? cars.map(v => [v, score(v)]).filter(x => x[1] > 0) : [], top = Math.max(0, ...L.map(x => x[1]));
-  return {p:Math.round(p), sl:all.length || /\bstock\b/.test(plain(txt)) ? sl : null, L:L.filter(x => x[1] === top).map(x => x[0]), best:L.filter(x => x[1] >= top * .55).sort((a, b) => b[1] - a[1] || b[0].c - a[0].c).slice(0, 6).map(x => x[0])};
+  return {words, p:Math.round(p), sl:all.length || /\bstock\b/.test(plain(txt)) ? sl : null, L:L.filter(x => x[1] === top).map(x => x[0]), best:L.filter(x => x[1] >= top * .55).sort((a, b) => b[1] - a[1] || b[0].c - a[0].c).slice(0, 6).map(x => x[0])};
 };
 const offer = () => {
   if (!byId[S.of.id]) S.of.id = 'rucati-chateu'; const v = byId[S.of.id]; norm(S.of);
@@ -422,23 +428,6 @@ $('of-sug').addEventListener('click', e => { const b = e.target.closest('button'
 for (const [i, k] of [['of-p','p'], ['of-t','t']]) { $(i).addEventListener('input', e => { S.of[k] = e.target.value; save(); offUpd() }); $(i).addEventListener('blur', e => { e.target.value = val(e.target.value) }) }
 $('of-parts').addEventListener('click', e => { const b = e.target.closest('button'); if (b && pick(b.dataset, S.of)) { save(); offUpd() } });
 $('of-res').addEventListener('click', e => { if (e.target.id === 'of-add') addCar(byId[S.of.id], {sl:S.of.sl, a:S.of.p, mode:'x2'}) });
-
-/* ---------- accueil : combien vaut ta voiture ? ---------- */
-const ask = () => {
-  const t = $('h-q').value, r = read(t), box = $('h-sug'), on = t.trim().length > 1; box.hidden = !on; $('h-q').setAttribute('aria-expanded', on); if (!on) return;
-  const c = {sl:r.sl || Array(8).fill('')};
-  box.innerHTML = r.best.map(v => `<button data-i="${v.id}">${stage(v, 0)}<span><b>${v.nom}</b><small>${partsTxt(c) === 'stock' ? `${R[v.r]}, sans pièces` : partsTxt(c)[0].toUpperCase() + partsTxt(c).slice(1)}</small></span><span class="bg"><b>${f(v.c + add(v, c))}</b><small>Au x2 : ${f(x2(v, add(v, c)))}</small></span></button>`).join('')
-    + (r.p && r.L.length === 1 ? `<button class="off" data-offre>Vérifier l’offre à ${f(r.p)}</button>` : '') + (r.best.length ? '' : '<p>Aucun véhicule de ce nom sur le site.</p><button class="off ed" data-new>Ajouter un véhicule</button>');
-};
-const shut = () => { $('h-sug').hidden = true; $('h-q').setAttribute('aria-expanded', false) };
-$('h-q').addEventListener('input', ask); $('h-q').addEventListener('focus', ask);
-$('h-sug').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const r = read($('h-q').value); shut();
-  if (b.dataset.i) { const v = byId[b.dataset.i]; if (r.sl) { const c = norm(S.calc[v.id] ??= {}); c.sl = r.sl; save() } go(slug(v)) }
-  else if ('offre' in b.dataset) { Object.assign(S.of, {id:r.L[0].id, sl:r.sl || Array(8).fill(''), p:String(r.p)}); save(); $('of-q').value = $('h-q').value; go('offre') } });
-$('h-q').closest('.hs').addEventListener('keydown', e => { const L = $$('#h-sug button'), i = L.indexOf(document.activeElement);
-  if (e.key === 'Escape') { shut(); $('h-q').focus(); shut() } else if (e.key === 'Enter' && i < 0) { e.preventDefault(); L[0]?.click() }
-  else if (e.key === 'ArrowDown') { e.preventDefault(); L[Math.min(L.length - 1, i + 1)]?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); i > 0 ? L[i - 1].focus() : $('h-q').focus() } });
-document.addEventListener('pointerdown', e => { if (!e.target.closest('.hs')) shut() });
 
 /* ---------- rappel du garage, en haut du catalogue ---------- */
 const strip = () => {
@@ -502,7 +491,7 @@ W.addEventListener('click', async e => {
   E.set(id, d); after(v ? `${nom} corrigé` : `${nom} ajouté`, () => was ? E.set(id, was) : E.drop(id)); if (!v) go(slug(byId[id]));
 });
 W.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); $('e-ok').click() } });
-document.addEventListener('click', e => { if (e.target.closest('[data-new]')) editor(null) });
+document.addEventListener('click', e => { if (e.target.closest('[data-new]')) editor(null); if (e.target.closest('[data-find]')) { S.q = ''; filters(); list(); go('catalogue'); setTimeout(() => { scrollTo(0, 0); $('q').focus() }, 60) } });
 
 /* ---------- que faire de mon budget ---------- */
 // meilleur panier de véhicules différents : achat au minimum, au plus k voitures, total sous le budget
@@ -664,9 +653,10 @@ document.addEventListener('click', e => { const c = e.target.closest('[data-cmp]
 document.addEventListener('keydown', e => { if (e.key === '/' && !e.target.matches('input,textarea,select') && !F.open && view === 'catalogue') { e.preventDefault(); $('q').focus() } if (e.key === 'Escape' && $('filt').classList.contains('on')) sheet(false) });
 
 // le compte à rebours avance tout seul
-setInterval(() => { if (view === 'garage' && !cur && !$('gar').contains(document.activeElement)) garage(); else if (cur?.g) $$('#d-wait span')[0].innerHTML = waitTxt(C()); strip() }, 3e4);
+setInterval(() => { if (view === 'garage' && !cur && !$('gar').contains(document.activeElement)) garage(); else if (cur?.g) $$('#d-wait span')[0].innerHTML = waitTxt(C()).replace('<br>', ', '); strip() }, 3e4);
+if (!S.v3) { S.v3 = 1; if (innerWidth < 761) S.view = 'l'; save() }
 S.of = {...D0.of, ...S.of}; S.bu = {...D0.bu, ...S.bu}; $('bu-b').value = S.bu.b; $('bu-k').value = S.bu.k; $('bu-n').checked = S.bu.n;
-const refresh = () => { compose(); records(); hero(Object.keys(recs)[0]); brands(); names(); rules(); filters(); list(); cmp(); badges(); if (!$('gar').contains(document.activeElement)) garage(); if (base === 'offre') offer(); if (base === 'budget') budget() };
+const refresh = () => { compose(); records(); brands(); names(); rules(); filters(); list(); cmp(); badges(); if (!$('gar').contains(document.activeElement)) garage(); if (base === 'offre') offer(); if (base === 'budget') budget() };
 refresh(); route(); connect(); team.start?.();
 $('nav').addEventListener('click', e => { const a = e.target.closest('a'); if (a && a.dataset.v === view && !F.open) scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}) });
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({S, y: scrollY}));
