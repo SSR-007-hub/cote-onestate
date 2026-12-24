@@ -10,17 +10,17 @@
  "theme_color": "#ffffff",
  "icons": [
   {
-   "src": "studio-192.png",
+   "src": "s2000-192.png",
    "sizes": "192x192",
    "type": "image/png"
   },
   {
-   "src": "studio-512.png",
+   "src": "s2000-512.png",
    "sizes": "512x512",
    "type": "image/png"
   },
   {
-   "src": "studio-masque.png",
+   "src": "s2000-masque.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
