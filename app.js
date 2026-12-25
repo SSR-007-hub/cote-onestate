@@ -90,7 +90,7 @@ let share, join, panel; // partie commune, définie plus bas
 // vrai modèle, tel qu'on l'affiche
 const VRAIE = {'aston martin':1, 'rolls royce':1}, SEULE = /^(alfa|abarth|jaguar|peugeot|renault|citroen|jeep|hummer|bentley|morgan|tvr|lotus|suzuki|harley|triumph|yamaha|kawasaki|honda|lancia|amc|saturn|zenos|6x6)\b/;
 const reel = v => { const m = META[v.ph]; if (m?.n) return clean(m.n).slice(0, 40); let t = MODELES[v.id]; if (!t) return ''; t = t.replace(/^moto /, '').replace(/ culinan$/, ''); const b = MARQUES[v.br] || '', q = SEULE.test(t) ? '' : VRAIE[b] ? b : b.split(' ')[0];
-  return `${q} ${t}`.trim().split(' ').map(w => /\d/.test(w) || /^(bmw|tvr|amg|gt|sls|gle|cts|tt|gto|trx|db9|ccx|vw|ux|rc|ix|qv|wrx|xf|noel|ss|ssr|amc|drz)$/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)).join(' ').replace('NOEL', 'Noël').replace('Mclaren', 'McLaren').replace('6X6 Blinde', 'Blindé 6x6').replace(/ Mazda\d$/, '').replace('Rolls Royce', 'Rolls-Royce') };
+  return `${q} ${t}`.trim().split(' ').map(w => /\d/.test(w) || /^(bmw|tvr|amg|gt|sls|gle|cts|tt|gto|trx|db9|ccx|vw|ux|rc|ix|qv|wrx|xf|noel|ss|ssr|amc|drz)$/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)).join(' ').replace('NOEL', 'Noël').replace('Mclaren', 'McLaren').replace('6X6 Blinde', 'Blindé 6x6').replace(/ Mazda\d$/i, '').replace('Rolls Royce', 'Rolls-Royce') };
 const clean = s => String(s ?? '').replace(/[^\p{L}\p{N} .\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 const compose = () => {
   cars.length = 0; for (const o of [byId, bySlug]) for (const k in o) delete o[k];
