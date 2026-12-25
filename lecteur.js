@@ -60,11 +60,11 @@ window.LIRE = (() => {
     out.noms = deja; const et = badge(im, lx + u * .1, y1, u * 1.25, top - y1 - u * .05); if (et) { out.r = et.r; if (et.eco) out.t = 1 }
     if (find('SUSP', 1) || A.some(w => /^SUSP/.test(w.p))) out.t = 3;
     out.t ??= 2; out.vides = A.filter(w => /^V[I1L]DE$/.test(w.p)).length;
-    try { out.photo = await photo(im, lx - u * .1, top + rh * 3.4) } catch {}
+    try { out.zone = zone(im, lx - u * .1, top + rh * 3.4) } catch {}
     im.close?.(); return out;
   };
-  // photo : la voiture claire sur le fond sombre, à gauche
-  const photo = async (im, right, low) => {
+  // zone de la voiture, claire sur le fond sombre, à gauche ; ia.js la détoure
+  const zone = (im, right, low) => {
     const top = im.height * .075, hh = Math.min(im.height * .9, low) - top, s = 700 / right, w = 700, h = Math.round(hh * s), c = canvas(w, h), g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(im, 0, top, right, hh, 0, 0, w, h);
     const p = g.getImageData(0, 0, w, h).data, lum = new Uint8Array(w * h); for (let i = 0; i < lum.length; i++) lum[i] = Math.max(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]);
     // plus grande tache claire, en cases de 5 pixels
@@ -72,27 +72,10 @@ window.LIRE = (() => {
     let best = null; const seen = new Uint8Array(on.length);
     for (let i = 0; i < on.length; i++) if (on[i] && !seen[i]) { const st = [i]; seen[i] = 1; const b = {n:0, x:1e9, y:1e9, X:0, Y:0}; while (st.length) { const k = st.pop(), x = k % W2, y = k / W2 | 0; b.n++; b.x = Math.min(b.x, x); b.X = Math.max(b.X, x); b.y = Math.min(b.y, y); b.Y = Math.max(b.Y, y);
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy, m = Y * W2 + X; if (X >= 0 && Y >= 0 && X < W2 && Y < H2 && on[m] && !seen[m]) { seen[m] = 1; st.push(m) } } } if (!best || b.n > best.n) best = b }
-    if (!best || best.n < 150) return;
+    if (!best || best.n < 150) { const c = canvas(right, hh); c.getContext('2d', {willReadFrequently:true}).drawImage(im, 0, top, right, hh, 0, 0, c.width, c.height); return {c, b:{x0:0, y0:0, x1:c.width, y1:c.height}} }
     const bw = (best.X - best.x + 1) * q / s, bh = (best.Y - best.y + 1) * q / s, cx = (best.x + best.X + 1) / 2 * q / s, cy = top + (best.y + best.Y + 1) / 2 * q / s, wide = Math.max(bw * 1.1, bh * 1.12 * 872 / 404), tall = wide * 404 / 872;
-    const o = canvas(560, 260), t = o.getContext('2d', {willReadFrequently:true}); t.imageSmoothingQuality = 'high'; t.drawImage(im, cx - wide / 2, cy - tall / 2, wide, tall, 0, 0, 560, 260);
-    cutout(o, t); let url = o.toDataURL('image/webp', .8); if (!url.startsWith('data:image/webp')) url = o.toDataURL('image/png'); return url.length < 260000 ? url : undefined;
-  };
-  // rend le fond transparent en partant des bords
-  const cutout = (o, t) => {
-    const w = o.width, h = o.height, d = t.getImageData(0, 0, w, h), p = d.data, N = w * h, l = new Float32Array(N); for (let i = 0; i < N; i++) l[i] = Math.max(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]);
-    const edge = []; for (let x = 0; x < w; x++) edge.push(l[x], l[N - 1 - x]); for (let y = 0; y < h; y++) edge.push(l[y * w], l[y * w + w - 1]); edge.sort((a, b) => a - b); const lim = Math.min(48, edge[edge.length * .9 | 0] + 9);
-    const bg = new Uint8Array(N), st = []; const add = i => { if (!bg[i] && l[i] <= lim) { bg[i] = 1; st.push(i) } }; for (let x = 0; x < w; x++) { add(x); add(N - 1 - x) } for (let y = 0; y < h; y++) { add(y * w); add(y * w + w - 1) }
-    while (st.length) { const i = st.pop(), x = i % w; if (x) add(i - 1); if (x < w - 1) add(i + 1); if (i >= w) add(i - w); if (i < N - w) add(i + w) }
-    // referme les petites entrées (pneus, bas de caisse), puis adoucit le bord
-    const blur = (a, r) => { for (const [n, m, sx, sy] of [[h, w, 1, w], [w, h, w, 1]]) for (let j = 0; j < n; j++) { let s = 0; const line = new Float32Array(m); for (let i = -r; i <= r; i++) s += a[j * sy + Math.max(0, Math.min(m - 1, i)) * sx]; for (let i = 0; i < m; i++) { line[i] = s / (2 * r + 1); s += a[j * sy + Math.min(m - 1, i + r + 1) * sx] - a[j * sy + Math.max(0, i - r) * sx] } for (let i = 0; i < m; i++) a[j * sy + i * sx] = line[i] } return a };
-    let f = Float32Array.from(bg, v => 1 - v); f = blur(f, 7).map(v => v > .2 ? 1 : 0); f = blur(f, 7).map(v => v > .8 ? 1 : 0); for (let i = 0; i < N; i++) f[i] = Math.max(f[i], 1 - bg[i]); f = blur(f, 2).map(v => v > .5 ? 1 : 0);
-    const id = new Int32Array(N); let big = 0, bn = 0, c = 0; for (let i = 0; i < N; i++) if (f[i] && !id[i]) { c++; const q = [i]; id[i] = c; let n = 0; while (q.length) { const k = q.pop(), x = k % w; n++; for (const m of [x ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) if (m >= 0 && m < N && f[m] && !id[m]) { id[m] = c; q.push(m) } } if (n > bn) { bn = n; big = c } }
-    for (let i = 0; i < N; i++) f[i] = id[i] === big ? 1 : 0;
-    const bot = new Int32Array(w).fill(-1), T0 = new Int32Array(w).fill(-1); for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) if (f[y * w + x]) { if (T0[x] < 0) T0[x] = y; bot[x] = y }
-    for (let x = 0; x < w; x++) for (let y = T0[x]; y >= 0 && y < bot[x]; y++) f[y * w + x] = 1; // passages de roue
-    const hull = []; for (let x = 0; x < w; x++) if (bot[x] >= 0) { while (hull.length > 1) { const [a, b] = [hull.at(-2), hull.at(-1)]; if ((b[1] - a[1]) * (x - a[0]) <= (bot[x] - a[1]) * (b[0] - a[0])) hull.pop(); else break } hull.push([x, bot[x]]) }
-    const sh = new Float32Array(N); for (let k = 1; k < hull.length; k++) { const [a, b] = [hull[k - 1], hull[k]]; for (let x = a[0]; x <= b[0]; x++) { const Y = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); for (let y = Math.max(0, bot[x] - 6); y <= Y + 2 && y < h; y++) sh[y * w + x] = .78 } } blur(sh, 2); blur(f, 1);
-    for (let i = 0; i < N; i++) { for (let j = 0; j < 3; j++) p[i * 4 + j] = Math.max(0, Math.min(255, (p[i * 4 + j] - 20) * 1.09)); const A = Math.max(0, Math.min(1, (f[i] - .25) * 1.5)), Z = A + sh[i] * (1 - A); for (let j = 0; j < 3; j++) p[i * 4 + j] = Z ? p[i * 4 + j] * A / Z : 0; p[i * 4 + 3] = Z * 255 } t.putImageData(d, 0, 0);
+    const pad = wide * .22, x0 = Math.max(0, cx - wide / 2 - pad), y0 = Math.max(0, cy - bh / 2 - pad), x1 = Math.min(right, cx + wide / 2 + pad), y1 = Math.min(top + hh + hh * .06, cy + bh / 2 + pad), c2 = canvas(x1 - x0, y1 - y0); c2.getContext('2d', {willReadFrequently:true}).drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, c2.width, c2.height);
+    return {c:c2, b:{x0:cx - bw / 2 - x0, x1:cx + bw / 2 - x0, y0:cy - bh / 2 - y0, y1:cy + bh / 2 - y0}};
   };
   return {lire, stop: async () => { const w = await W?.catch(() => {}); W = null; w?.terminate() }};
 })();

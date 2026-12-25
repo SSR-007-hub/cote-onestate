@@ -401,6 +401,9 @@ dialog#fiche{border-radius:0;grid-template-rows:minmax(0,1fr) auto}
 .gi .v b{font-size:17px}.ways button{gap:10px;padding:11px 12px}}
 @media(min-width:761px){.ban img{object-position:82% 30%}}
 .df{background:light-dark(#fff,#0d0c11);backdrop-filter:none;z-index:2}
+.load:not([hidden])::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border-radius:50%;border:2px solid var(--line);border-top-color:light-dark(#0b0b0f,var(--acc));animation:tr .8s linear infinite}.load:has(~#e-pic)::before{display:none}@keyframes tr{to{rotate:1turn}}
+.lr{display:grid;grid-template-columns:104px minmax(0,1fr) 28px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}.lr .stage{border-radius:10px}.lr b{display:block;color:var(--ink);font-size:16px}.lr small{color:var(--mut);font-size:14px;line-height:1.3}.lr input{width:22px;height:22px;accent-color:light-dark(#0b0b0f,#ffd60a)}#e-pic{margin:4px 0}
+.gi .acts{flex-wrap:wrap}
 
 /* version installée */
 .inst{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px max(16px,3vw);border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}.inst p{flex:1 1 220px}.inst button:last-child{text-decoration:underline;font-weight:600}

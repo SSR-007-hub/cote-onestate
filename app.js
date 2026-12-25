@@ -39,8 +39,8 @@ const I = {
   Boîte: svg('<path d="M6 6v12M12 6v12M18 6v6H6"/><circle cx="6" cy="4.5" r="1.5"/><circle cx="12" cy="4.5" r="1.5"/><circle cx="18" cy="4.5" r="1.5"/><circle cx="6" cy="19.5" r="1.5"/><circle cx="12" cy="19.5" r="1.5"/>'),
   Roues: svg('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 10V3.5M13.9 11.4l6.2-2M13.2 13.6l3.8 5.3M10.8 13.6 7 18.9M10.1 11.4l-6.2-2"/>'),
   Transmission: svg('<circle cx="7.5" cy="12" r="4.5"/><circle cx="18" cy="12" r="2.5"/><path d="M7.5 7.5 18 9.5M7.5 16.5 18 14.5"/>')};
-const PIX = {}; let pix = () => {}; // photos des véhicules ajoutés
-const stage = (v, lazy = 1) => v.neuf && PIX[v.ph] ? `<div class="stage" data-r="${v.r}" style="${col(v.r)}"><img src="${PIX[v.ph]}" width="872" height="404" alt=""></div>` : v.neuf ? `<div class="stage nophoto" data-r="${v.r}" style="${col(v.r)}"><span>${v.br}</span></div>` : `<div class="stage" data-r="${v.r}" style="${col(v.r)}"><img src="img/${v.id}.webp" width="872" height="404" alt="" ${lazy ? 'loading="lazy"' : ''}></div>`;
+const PIX = {}, META = {}; let pix = () => {}; // photos des véhicules ajoutés, et ce qu'on y a rangé : vrai nom, mots de recherche
+const stage = (v, lazy = 1) => v.neuf && PIX[v.ph] && !META[v.ph]?.vide ? `<div class="stage" data-r="${v.r}" style="${col(v.r)}"><img src="${PIX[v.ph]}" width="872" height="404" alt=""></div>` : v.neuf ? `<div class="stage nophoto" data-r="${v.r}" style="${col(v.r)}"><span>${v.br}</span></div>` : `<div class="stage" data-r="${v.r}" style="${col(v.r)}"><img src="img/${v.id}.webp" width="872" height="404" alt="" ${lazy ? 'loading="lazy"' : ''}></div>`;
 
 /* ---------- état gardé sur l'appareil ---------- */
 const KEY = 'cote-onestate', GKEY = 'cote-onestate-garage';
@@ -87,16 +87,20 @@ const E = TEAM ? {items:{}, all:{}, ...load('cote-onestate-commun')} : L0; // co
 let share, join, panel; // partie commune, définie plus bas
 
 /* ---------- véhicules : relevés du site, corrigés ou complétés à la main ---------- */
+// vrai modèle, tel qu'on l'affiche
+const VRAIE = {'aston martin':1, 'rolls royce':1}, SEULE = /^(alfa|abarth|jaguar|peugeot|renault|citroen|jeep|hummer|bentley|morgan|tvr|lotus|suzuki|harley|triumph|yamaha|kawasaki|honda|lancia|amc|saturn|zenos|6x6)\b/;
+const reel = v => { const m = META[v.ph]; if (m?.n) return clean(m.n).slice(0, 40); let t = MODELES[v.id]; if (!t) return ''; t = t.replace(/^moto /, '').replace(/ culinan$/, ''); const b = MARQUES[v.br] || '', q = SEULE.test(t) ? '' : VRAIE[b] ? b : b.split(' ')[0];
+  return `${q} ${t}`.trim().split(' ').map(w => /\d/.test(w) || /^(bmw|tvr|amg|gt|sls|gle|cts|tt|gto|trx|db9|ccx|vw|ux|rc|ix|qv|wrx|xf|noel|ss|ssr|amc|drz)$/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)).join(' ').replace('NOEL', 'Noël').replace('Mclaren', 'McLaren').replace('6X6 Blinde', 'Blindé 6x6').replace(/ Mazda\d$/, '').replace('Rolls Royce', 'Rolls-Royce') };
 const clean = s => String(s ?? '').replace(/[^\p{L}\p{N} .\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 const compose = () => {
   cars.length = 0; for (const o of [byId, bySlug]) for (const k in o) delete o[k];
   const stats = (e, o) => Object.fromEntries(Object.keys(STATS).map(k => [k, num(e[k]) || o[k] || 0]));
   for (const o of ORIG) { const e = E.items[o.id], c = num(e?.c) || o.c, min = c === o.c ? o.min : Math.round(c / 3); cars.push(e ? {...o, ...stats(e, o), c, min, max:num(e.mx) || Math.round(min * o.max / o.min), vieux:0, maj:e.u, par:clean(e.par)} : o) }
   for (const [id, e] of Object.entries(E.items)) { const nom = clean(e.nom), min = Math.round(num(e.c) / 3); if (ORIGID[id] || !e.neuf || !nom || !min || !R[e.r]) continue;
-    const t = [1,2,3].includes(+e.t) ? +e.t : 2; cars.push({id, nom, r:e.r, t, cl:t === 1 ? 'Eco' : 'Top', rep:0, niv:7, c:num(e.c), min, max:num(e.mx) || min * MULT[e.r], ...stats(e, {}), br:brand(nom), neuf:1, maj:e.u, par:clean(e.par), ph:/^[\w-]{1,30}$/.test(e.ph) ? e.ph : ''}) }
+    const t = [1,2,3].includes(+e.t) ? +e.t : 2; cars.push({id, nom, r:e.r, t, cl:t === 1 ? 'Eco' : 'Top', rep:0, niv:0, c:num(e.c), min, max:num(e.mx) || min * MULT[e.r], ...stats(e, {}), br:brand(nom), neuf:1, maj:e.u, par:clean(e.par), ph:/^[\w-]{1,30}$/.test(e.ph) ? e.ph : ''}) }
   const top = Object.fromEntries(Object.keys(STATS).map(k => [k, Math.max(...cars.map(v => v[k]))]));
   for (const v of cars) { byId[v.id] = v; bySlug[slug(v)] = v; v.note = Math.round(Object.keys(STATS).reduce((t, k) => t + v[k] / top[k], 0) / 5 * 100);
-    v.w = plain(v.nom).split(' '); v.al = plain(`${MARQUES[v.br] || ''} ${MODELES[v.id] || ''}`).split(' ').filter(Boolean) }
+    v.w = plain(v.nom).split(' '); v.al = plain(`${MARQUES[v.br] || ''} ${MODELES[v.id] || ''} ${clean(META[v.ph]?.n)} ${(META[v.ph]?.w || '').slice(0, 300)}`).split(' ').filter(w => w && w !== '-'); v.vrai = reel(v) }
 };
 compose();
 
@@ -273,7 +277,7 @@ const open = (v, g, t) => {
 <div class="gain" id="d-gain" aria-live="polite"></div>${g ? '' : '<button class="ghost" id="d-of" style="margin-top:14px">Vérifier une offre reçue</button>'}</section>
 <section data-tab="2"><div class="ann"><label for="d-km">Kilométrage<input id="d-km" inputmode="numeric" autocomplete="off" value="${val(c.km)}" placeholder="0"></label><label for="d-ad">Texte<textarea id="d-ad" readonly></textarea></label></div><button class="pri" id="d-copy">Copier l’annonce</button></section>
 <section data-tab="3">${empty ? '<p>Pas encore relevées.</p>' : `<div class="ng"><b>${v.note}</b><span>Note générale sur 100, ${rank(v, 'note')}<small>Moyenne des cinq statistiques, comparées au meilleur véhicule.</small></span></div>`}${empty ? '' : Object.entries(STATS).map(([k, t]) => `<div class="st"><span>${t}</span><i style="--w:${v[k] / Math.max(...cars.map(x => x[k])) * 100}%"></i><b>${v[k]}</b><small>${rank(v, k)}</small></div>`).join('')}
-<dl style="margin-top:14px">${[...(v.moto ? [['Suspension avant', v.moto[0]], ['Suspension arrière', v.moto[1]]] : []), ['Notoriété pour l’acheter', v.niv], ['Réputation', f(v.rep)], ['Consommation', 10]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>
+<dl style="margin-top:14px">${[...(v.moto ? [['Suspension avant', v.moto[0]], ['Suspension arrière', v.moto[1]]] : []), ...(v.vrai ? [['Vrai modèle', v.vrai]] : []), ...(v.niv ? [['Notoriété pour l’acheter', v.niv], ['Réputation', f(v.rep)]] : []), ['Consommation', 10]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>
 ${g ? '' : `<section data-tab="3"><h3>Au même niveau de prix</h3><div class="near">${near.map(x => `<button data-near="${x.id}">${stage(x)}${x.nom}<small>${f(x.c)}</small></button>`).join('')}</div></section>`}
 <section data-tab="3" class="src">${v.vieux ? '<p class="note">Relevé entre décembre 2025 et février 2026 : prix et statistiques à revérifier en jeu.</p>' : v.maj ? `<p class="note">${v.neuf ? 'Ajouté' : 'Corrigé'} le ${new Date(v.maj).toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'})}${v.par ? ` par ${v.par}` : ''}.</p>` : ''}${g ? '' : `<div class="ed acts"><button class="ghost" id="d-ed">Corriger cette fiche</button>${TEAM && E.all[v.id] ? `<button class="ghost" data-hist="${v.id}">Historique</button>` : ''}</div>`}</section>
 </div></div>
@@ -343,17 +347,22 @@ const gain = n => `<b class="${n < 0 ? 'bad' : 'good'}">${n < 0 ? '−' : '+'}${
 const items = () => Object.entries(G.items).filter(([, g]) => byId[g.id]).map(([k, g]) => { norm(g); const v = byId[g.id], cost = num(g.a) + num(g.p), sold = g.st === 'vendu', s = sold ? num(g.sp) : sale(v, g), mk = sold ? g.fr ?? !direct(g.mode) : !direct(g.mode), fr = mk ? fee(s) : 0; return {k, g, v, cost, sold, s, fr, mk, m: num(g.a) ? s - fr - cost : null, val: v.c + add(v, g)} }).sort((a, b) => b.g.t - a.g.t);
 const totals = L => { const st = L.filter(x => !x.sold), so = L.filter(x => x.sold), sum = (a, h) => a.reduce((t, x) => t + (h(x) || 0), 0);
   return `<div>Valeur conseillée<b>${f(sum(st, x => x.val))}</b></div><div>Argent investi<b>${f(sum(st, x => x.cost))}</b></div><div>Bénéfice attendu${st.some(x => x.m !== null) ? gain(sum(st, x => x.m)) : '<b>…</b>'}</div><div>Bénéfice déjà réalisé${so.length ? gain(sum(so, x => x.m)) : '<b>0</b>'}</div>` };
+// événement d'agenda, avec alerte, au moment où la voiture redevient vendable
+const rappel = async (v, g) => { const z = t => new Date(t).toISOString().replace(/[-:]|\.\d+/g, ''), t = freeAt(g), ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cote auto//FR', 'BEGIN:VEVENT', `UID:${v.id}-${t}@cote-auto`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(t)}`, `DTEND:${z(t + 9e5)}`, `SUMMARY:${v.nom} est revendable`, `DESCRIPTION:Mise ${f(num(g.a) + num(g.p))}. ${location.origin + location.pathname}#garage`, 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', `DESCRIPTION:${v.nom} est revendable`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const file = new File([ics], `${v.id}.ics`, {type:'text/calendar'}); try { if (navigator.canShare?.({files:[file]})) return await navigator.share({files:[file]}) } catch (e) { if (e.name === 'AbortError') return }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); toast('Ouvre le fichier pour l’ajouter à ton agenda') };
 const garage = () => {
   bilan(); const L = items(), el = $('gar');
   if (!L.length) { el.innerHTML = '<div class="empty"><h2>Ton garage est vide</h2><p>Ouvre une fiche, monte tes pièces, entre ton prix d’achat, puis touche « Ajouter au garage ».</p><button class="pri" data-find>Chercher ma voiture</button></div>'; return }
   const row = x => `<article class="gi" data-k="${x.k}" style="${col(x.v.r)}">${stage(x.v)}<div class="h"><h3>${x.sold ? x.v.nom : `<button data-a="edit">${x.v.nom}</button>`}</h3>${x.sold ? `<label class="sd" for="sd-${x.k}">Vendu le<input id="sd-${x.k}" data-sd type="date" value="${local(soldAt(x.g)).slice(0, 10)}"></label>` : ''}<small>${partsTxt(x.g)[0].toUpperCase() + partsTxt(x.g).slice(1)}, ${f(num(x.g.km))} km</small>${pips(x.g)}${x.sold ? '' : `<p class="cd">${waitTxt(x.g)}</p><i class="pg" style="--w:${Math.max(3, Math.min(100, 100 - (freeAt(x.g) - Date.now()) / (WAIT[x.v.r] * 864e3)))}%"></i>`}</div>
 <div class="v">Mise<b>${x.cost ? f(x.cost) : 'À entrer'}</b></div><div class="v">${x.sold ? `<label for="sp-${x.k}">Vendu à<input id="sp-${x.k}" data-sp inputmode="numeric" autocomplete="off" value="${val(x.g.sp)}"></label><label class="fr"><input type="checkbox" data-fr ${x.mk ? 'checked' : ''}>Frais 5 %</label>` : `${{c:'Au conseillé', x2:'Au x2', etat:'À l’État', moi:'À ton prix'}[x.g.mode]}<b>${x.s ? f(x.s) : 'À entrer'}</b>${x.fr ? `<small>Frais : ${f(x.fr)}</small>` : ''}`}</div><div class="v">Bénéfice<span data-m>${x.m === null ? '<b>…</b>' : gain(x.m)}</span></div>
-<div class="acts">${x.sold ? '<button class="ghost" data-a="back">Remettre en stock</button><button class="ghost" data-a="del">Supprimer</button>' : `<button class="${freeAt(x.g) <= Date.now() ? 'pri' : 'ghost'}" data-a="sold">Vendu</button><button class="ghost" data-a="edit">Prix et pièces</button><button class="ghost" data-a="ann">Annonce</button>`}</div></article>`;
+<div class="acts">${x.sold ? '<button class="ghost" data-a="back">Remettre en stock</button><button class="ghost" data-a="del">Supprimer</button>' : `<button class="${freeAt(x.g) <= Date.now() ? 'pri' : 'ghost'}" data-a="sold">Vendu</button><button class="ghost" data-a="edit">Prix et pièces</button><button class="ghost" data-a="ann">Annonce</button>${freeAt(x.g) > Date.now() ? '<button class="ghost" data-a="rap">Me le rappeler</button>' : ''}`}</div></article>`;
   const st = L.filter(x => !x.sold).sort((a, b) => freeAt(a.g) - freeAt(b.g)), so = L.filter(x => x.sold), n = st.filter(x => freeAt(x.g) <= Date.now()).length;
   el.innerHTML = `<div class="tot" id="g-tot">${totals(L)}</div><button class="ghost gadd" data-find>Ajouter une voiture</button>${st.length ? `<h2 class="gh">En stock</h2><p class="gn">${n === st.length ? 'Tout est revendable maintenant.' : n ? `${n} sur ${st.length} ${n > 1 ? 'sont revendables' : 'est revendable'} maintenant.` : 'Rien n’est encore revendable.'}</p>${st.map(row).join('')}` : ''}${so.length ? `<h2 class="gh">Vendus</h2>${so.map(row).join('')}` : ''}`;
 };
 $('gar').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const k = b.closest('.gi').dataset.k, g = G.items[k], v = byId[g.id];
   if (b.dataset.a === 'edit') return open(v, k, 1); if (b.dataset.a === 'ann') return open(v, k, 2); if (b.dataset.a === 'del') return drop(k);
+  if (b.dataset.a === 'rap') return rappel(v, g);
   if (b.dataset.a === 'sold') { g.st = 'vendu'; g.fr = !direct(g.mode); g.ts = Date.now(); g.sp = String(sale(v, g) || v.c + add(v, g)); toast(`${v.nom} marqué vendu`, 'Annuler', () => { g.st = 'stock'; touch(k); garage() }) } else g.st = 'stock';
   touch(k); garage() });
 $('gar').addEventListener('change', e => { if (e.target.matches('[data-fr]')) { const k = e.target.closest('.gi').dataset.k; G.items[k].fr = e.target.checked; touch(k); garage(); return } if (!e.target.matches('[data-sd]')) return; const t = Date.parse(e.target.value + 'T12:00'); if (t) { const k = e.target.closest('.gi').dataset.k; G.items[k].ts = t; touch(k); bilan() } });
@@ -445,23 +454,27 @@ const W = $('edit');
 const editor = v => {
   if (TEAM && !team.me) return join(() => editor(v));
   const o = v && ORIGID[v.id], fld = (k, t, x) => `<label for="e-${k}">${t}<input id="e-${k}" inputmode="numeric" autocomplete="off" value="${x ? f(x) : ''}" placeholder="0"></label>`;
-  W.pic = null; W.dataset.id = v?.id || ''; W.style = v ? col(v.r) : '';
+  W.pic = null; W.noms = null; W.wait = null; W.dataset.id = v?.id || ''; W.style = v ? col(v.r) : '';
   W.innerHTML = `<form method="dialog" class="ef"><h2 id="en">${v ? `Corriger ${v.nom}` : 'Ajouter un véhicule'}</h2><p class="note">Recopie ce qu’affiche l’écran de vente du jeu, sans pièces montées.${TEAM ? ' Tout le monde verra le changement.' : ''}</p>
-${window.LIRE ? `<label class="cap" for="e-cap"><b>Remplir avec une capture</b><span>L’écran de vente du jeu, en entier, sans pièces montées</span><input id="e-cap" type="file" accept="image/*"></label><div id="e-lu" role="status" hidden></div>` : ''}
+${window.LIRE ? `<label class="cap" for="e-cap"><b>${v ? 'Remplir avec une capture' : 'Choisir une ou plusieurs captures'}</b><span>L’écran de vente du jeu, en entier, sans pièces montées. Prix, photo et vrai nom se remplissent tout seuls.</span><input id="e-cap" type="file" accept="image/*" ${v ? '' : 'multiple'}></label><div id="e-lu" role="status" hidden></div>` : ''}
 ${v ? '' : `<label for="e-nom">Nom<input id="e-nom" autocomplete="off" maxlength="40" placeholder="Luxor Hayai"></label><div class="f3"><label for="e-r">Rareté<select id="e-r">${Object.keys(R).reverse().map(k => `<option value="${k}">${R[k]}</option>`).join('')}</select></label><label for="e-t">Catégorie<select id="e-t"><option value="2">Premium</option><option value="1">Éco</option><option value="3">Moto</option></select></label></div>`}
+${!v || v.neuf ? `<label for="e-vn">Vrai nom, pour la recherche<input id="e-vn" autocomplete="off" maxlength="40" placeholder="Trouvé tout seul avec la capture" value="${v ? v.vrai : ''}"></label>` : ''}
 <div class="f3">${fld('c', 'Prix conseillé', v?.c)}${fld('mx', 'Prix maximum', v && E.items[v.id]?.mx ? v.max : 0)}</div><p class="note" id="e-live"></p>
 <fieldset><legend>Statistiques${v ? '' : ', si tu les as'}</legend><div class="f3">${Object.entries(STATS).map(([k, t]) => fld(k, t, v?.[k])).join('')}</div></fieldset>
 <p class="err" id="e-err" role="alert"></p>
 <div class="acts"><button type="button" class="pri" value="ok" id="e-ok">${v ? 'Enregistrer la correction' : 'Ajouter le véhicule'}</button><button class="ghost" value="no" formnovalidate>Annuler</button>${v && E.items[v.id] ? `<button type="button" class="ghost" value="back" id="e-back">${o ? 'Remettre les valeurs d’origine' : 'Supprimer ce véhicule'}</button>` : ''}</div></form>`;
-  live(); W.showModal(); W.scrollTop = 0; (v ? $('e-c') : $('e-nom')).focus();
+  live(); W.showModal(); W.scrollTop = 0; if (v) $('e-c').focus(); else $('en').focus?.();
 };
-const live = () => { const c = num($('e-c').value), v = byId[W.dataset.id], min = Math.round(c / 3), k = v ? v.max / v.min : MULT[$('e-r').value];
+const live = () => { if (!$('e-c')) return; const c = num($('e-c').value), v = byId[W.dataset.id], min = Math.round(c / 3), k = v ? v.max / v.min : MULT[$('e-r').value];
   $('e-mx').placeholder = c ? f(min * k) : '0'; $('e-live').textContent = c ? `Minimum ${f(min)}, au x2 ${f(min * BONUS)}. Laisse le maximum vide s’il est de ${f(min * k)}.` : 'Le minimum, le x2 et le maximum habituel se calculent tout seuls.' };
 // remplit la fiche à partir d'une capture ; rien n'est enregistré avant validation
 const tidy = s => { const known = {}; for (const v of cars) for (const w of v.nom.split(/[ ]/)) known[plain(w)] = w; return s.split(' ').map(w => known[plain(w)] || (w.length < 4 || /\d/.test(w) ? w : w.split('-').map(x => x[0] ? x[0] + x.slice(1).toLowerCase() : x).join('-'))).join(' ') };
+// photo, vrai nom et mots de recherche à enregistrer avec un véhicule ajouté
+const fiche2 = (v, pic, vn, noms, was) => { vn = clean(vn); const old = META[was?.ph], known = v?.vrai || ''; if (!pic && vn === known) return was?.ph ? {ph:was.ph} : {}; if (!pic && !vn && !was?.ph) return {};
+  const w = noms ? noms.slice(0, 3).map(x => `${x.n} ${x.w}`).join(' ') : vn === known ? old?.w || '' : ''; const m = {n:vn, w:[...new Set(plain(w).replace(/[^a-z0-9 ]/g, '').split(' '))].join(' ')}, img = pic || (old?.vide ? '' : PIX[was?.ph]); if (!img) m.vide = 1; return {pic:IA.range(img || IA.VIDE, m)} };
 const same = s => plain(s).replace(/[^a-z0-9]/g, '');
 W.addEventListener('change', async e => {
-  if (e.target.id !== 'e-cap') return; const file = e.target.files[0]; if (!file) return; const say = (t, bad) => { const el = $('e-lu'); if (!el) return; el.hidden = false; el.className = bad ? 'err' : 'note'; el.textContent = t };
+  if (e.target.id !== 'e-cap') return; const file = e.target.files[0]; if (!file) return; if (e.target.files.length > 1) return lot([...e.target.files]); window.IA?.prepare(); const say = (t, bad) => { const el = $('e-lu'); if (!el) return; el.hidden = false; el.className = bad ? 'err' : 'note'; el.textContent = t };
   const form = W.firstElementChild, ok = $('e-ok'); ok.disabled = true; say('Lecture de la capture… La première fois, le lecteur se télécharge (environ 5 Mo).'); let o;
   try { o = await LIRE.lire(file) } catch (x) { if (form === W.firstElementChild) { ok.disabled = false; e.target.value = ''; say(x.message === 'ecran' ? 'Je ne reconnais pas l’écran de vente du jeu. Prends la capture en entier, sur la page « Véhicule à vendre ».' : 'La lecture n’a pas marché. Vérifie ta connexion et réessaie, ou remplis la fiche à la main.', true) } return }
   if (form !== W.firstElementChild || !W.open) return;
@@ -472,12 +485,35 @@ W.addEventListener('change', async e => {
   live(); $('e-ok').disabled = false;
   const miss = [!o.c && 'le prix', !v && !names[0] && 'le nom', !v && !o.r && 'la rareté', ...Object.keys(STATS).filter(k => !o[k]).map(k => STATS[k].toLowerCase())].filter(Boolean);
   say(`${other ? `Attention, la capture montre ${hit.nom}, pas ${v.nom}. ` : ''}${v && !other ? `${v.nom} est déjà sur le site : tu corriges sa fiche${o.c && o.c !== old ? ` (${f(old)} devient ${f(o.c)})` : ', le prix est le même'}. ` : ''}${miss.length ? `Je n’ai pas pu lire : ${miss.join(', ')}. ` : ''}${o.c && !o.sure ? 'Le prix est peut-être faux : vérifie qu’aucune pièce n’est montée. ' : ''}Compare avec ta capture avant d’enregistrer.`, other || miss.length || !o.sure);
-  if (o.photo && (!v || v.neuf) && /^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(o.photo)) { W.pic = o.photo; $('e-lu').insertAdjacentHTML('afterend', `<div class="stage" id="e-pic" data-r="${v ? v.r : $('e-r').value}"><img src="${o.photo}" width="872" height="404" alt="Photo du véhicule"></div>`); const paint = () => { const k = v ? v.r : $('e-r').value; $('e-pic').style = col(k); $('e-pic').dataset.r = k }; paint(); $('e-r')?.addEventListener('change', paint) }
+  if (o.zone && window.IA && (!v || v.neuf) && !other) { $('e-lu').insertAdjacentHTML('afterend', '<p class="note load" id="e-ia" role="status"></p>'); const tell = t => { const el = $('e-ia'); if (el) { el.textContent = t; el.hidden = !t } };
+    if (innerWidth < 900) LIRE.stop(); const vn0 = $('e-vn').value;
+    W.wait = IA.voiture(o.zone, v ? v.nom : $('e-nom').value, tell).then(({pic, noms}) => { if (form.isConnected === false || form !== W.firstElementChild) return; W.wait = null; W.noms = noms; if (noms[0] && $('e-vn').value === vn0) $('e-vn').value = noms[0].n;
+      if (!pic) { tell('Je n’ai pas réussi à détourer la voiture. Vérifie ta connexion et choisis la capture à nouveau.'); return } W.pic = pic; $('e-ia').insertAdjacentHTML('afterend', `<div class="stage" id="e-pic"><img src="${pic}" width="760" height="352" alt="Photo du véhicule"></div>`); const paint = () => { const k = v ? v.r : $('e-r').value; $('e-pic').style = col(k); $('e-pic').dataset.r = k }; paint(); $('e-r')?.addEventListener('change', paint) }) }
   $('e-lu').scrollIntoView({block:'nearest'});
 });
+const lot = async files => {
+  if (TEAM && !team.me) return join(() => lot(files)); files = files.filter(x => /^image\//.test(x.type)).slice(0, 40); if (!files.length) return; window.IA?.prepare(); W.dataset.id = ''; W.pic = W.wait = null; W.style = '';
+  W.innerHTML = `<form method="dialog" class="ef lot"><h2 id="en">${pl(files.length, 'capture')}</h2><p class="note" id="l-st" role="status">Lecture…</p><div id="l-li"></div><p class="err" id="l-err" role="alert"></p><div class="acts"><button type="button" class="pri" id="l-ok" value="lot" disabled>Enregistrer</button><button class="ghost" value="no" formnovalidate>Annuler</button></div></form>`;
+  const form = W.firstElementChild, vit = () => form === W.firstElementChild && W.open, st = t => { if (vit()) $('l-st').textContent = t }, L = []; if (!W.open) W.showModal();
+  const draw = () => { if (!vit()) return; $('l-li').innerHTML = L.map((x, i) => `<label class="lr" style="${col(x.d?.r || 'rare')}">${x.pic ? `<div class="stage" data-r="${x.d.r}"><img src="${x.pic}" alt=""></div>` : x.v ? stage(x.v) : '<div class="stage nophoto"><span></span></div>'}<span><b>${x.nom || 'Capture illisible'}</b><small>${x.txt}</small></span><input type="checkbox" data-i="${i}" ${x.on ? 'checked' : ''} ${x.ok ? '' : 'disabled'} aria-label="Enregistrer ${x.nom || 'cette capture'}"></label>`).join(''); const n = L.filter(x => x.on).length; $('l-ok').textContent = n ? `Enregistrer ${pl(n, 'véhicule')}` : 'Rien à enregistrer' };
+  for (const [i, file] of files.entries()) { st(`Lecture de la capture ${i + 1} sur ${files.length}…`); let o; try { o = await LIRE.lire(file) } catch (e) { L.push({txt:e.message === 'ecran' ? 'Ce n’est pas l’écran de vente en entier.' : 'La lecture n’a pas marché.'}); draw(); continue } if (!vit()) return;
+    const n = {}; for (const x of o.noms) n[x] = (n[x] || 0) + 1; const names = Object.keys(n).sort((a, b) => n[b] - n[a]), v = names.map(x => cars.find(v => same(v.nom) === same(x))).find(Boolean), nom = v ? v.nom : names[0] ? clean(tidy(names[0])) : '';
+    const r = v ? v.r : o.r, full = nom && o.c && r && o.sure, usual = v ? v.max / v.min : MULT[r], d = {c:String(o.c), r, t:v ? v.t : o.t, nom}; if (o.mx && Math.round(o.c / 3 * usual) !== o.mx) d.mx = String(o.mx); for (const k in STATS) if (o[k] || v?.[k]) d[k] = o[k] || v[k];
+    const dup = L.find(x => x.nom === nom && x.ok), idem = v && v.c === o.c && (!v.neuf || PIX[v.ph]), txt = !full ? 'Lecture incomplète : ajoute-le seul pour vérifier.' : dup ? 'Déjà dans cette liste.' : idem ? 'Déjà à jour.' : v ? v.c === o.c ? 'La photo sera refaite.' : `${f(v.c)} devient ${f(o.c)}` : `Nouveau, ${f(o.c)}`;
+    const ok = !!full && !dup; L.push({nom, v, d, txt, ok, on:ok && !idem, zone:ok && (!v || v.neuf) ? o.zone : null}); draw() }
+  if (innerWidth < 900) LIRE.stop(); const Z = L.filter(x => x.zone && x.on); for (const [i, x] of Z.entries()) { const o = await IA.voiture(x.zone, x.nom, t => st(t ? `Photo ${i + 1} sur ${Z.length}. ${t}` : '')); x.zone = null; if (!vit()) return; x.pic = o.pic; x.noms = o.noms; if (o.noms[0]) x.txt += `, ${o.noms[0].n}`; draw() }
+  st('Vérifie les prix, puis enregistre.'); $('l-ok').disabled = !L.some(x => x.on); $('l-li').onchange = e => { L[e.target.dataset.i].on = e.target.checked; const n = L.filter(x => x.on).length; $('l-ok').disabled = !n; $('l-ok').textContent = n ? `Enregistrer ${pl(n, 'véhicule')}` : 'Rien à enregistrer' };
+  $('l-ok').onclick = async () => { $('l-ok').disabled = true; let n = 0; for (const x of L.filter(x => x.on)) { st(`Enregistrement de ${x.nom}…`); const id = x.v ? x.v.id : plain(x.nom).replace(/ /g, '-').replace(/[^a-z0-9.\-]/g, ''), was = E.items[id], d = {...x.d}; delete d.r; delete d.t; delete d.nom;
+      if (!ORIGID[id]) Object.assign(d, {neuf:1, nom:x.nom, r:x.d.r, t:x.d.t}, fiche2(x.v, x.pic, x.noms?.[0]?.n || x.v?.vrai || '', x.noms, was)); const no = TEAM ? await share(id, d) : (E.set(id, d), ''); if (no) { $('l-err').textContent = `${x.nom} : ${no}`; break } x.on = false; x.ok = false; x.txt = 'Enregistré'; n++ } draw(); refresh(); if (L.some(x => x.on)) { st(`${n} enregistrés.`); $('l-ok').disabled = false; return } W.close(); toast(`${pl(n, 'véhicule')} enregistré${n > 1 ? 's' : ''}${TEAM ? ' pour tout le monde' : ''}`) };
+};
+// captures partagées depuis la galerie, ou collées sur ordinateur
+const recu = async files => { if (!files.length) return; if (TEAM && !team.me) return join(() => recu(files)); if (files.length > 1) return lot(files); editor(null); const t = new DataTransfer(); t.items.add(files[0]); $('e-cap').files = t.files; $('e-cap').dispatchEvent(new Event('change', {bubbles:true})) };
+document.addEventListener('paste', e => { const L = [...(e.clipboardData?.files || [])].filter(x => /^image\//.test(x.type)); if (L.length && !document.querySelector('dialog[open]:not(#edit)')) recu(L) });
+const partage = async () => { try { const c = await caches.open('partage'), K = await c.keys(), L = []; for (const k of K) { const b = await (await c.match(k)).blob(); L.push(new File([b], 'capture', {type:b.type || 'image/png'})); await c.delete(k) } history.replaceState(null, '', location.pathname); recu(L) } catch {} };
+W.addEventListener('close', () => { if (innerWidth < 900) { window.LIRE?.stop(); window.IA?.stop() } });
 W.addEventListener('input', live); W.addEventListener('focusout', e => { if (e.target.matches('[inputmode]')) e.target.value = val(e.target.value) });
 W.addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (e.target === W) return W.close(); if (!b || b.value === 'no') return; e.preventDefault();
+  const b = e.target.closest('button'); if (e.target === W) return W.close(); if (!b || b.value === 'no' || b.value === 'lot') return; e.preventDefault();
   let id = W.dataset.id; const v = byId[id], was = id && E.items[id] ? structuredClone(E.items[id]) : null;
   const after = (msg, back) => { W.close(); refresh(); if (cur) { if (byId[id]) open(byId[id]); else F.close() } toast(msg, 'Annuler', () => { back(); refresh(); if (cur && byId[cur.v.id]) open(byId[cur.v.id]); else if (cur) F.close() }) };
   if (TEAM && ['ok', 'back'].includes(b.value)) {
@@ -486,11 +522,12 @@ W.addEventListener('click', async e => {
     if (b.value === 'back') return put(null, ORIGID[id] ? 'Valeurs d’origine remises pour tout le monde' : 'Véhicule supprimé pour tout le monde');
     b.put = put;
   }
+  if (b.value === 'ok' && W.wait) { const t = b.textContent; b.disabled = true; b.textContent = 'Photo en cours…'; await W.wait; b.disabled = false; b.textContent = t; if (!W.open) return }
   if (b.value === 'back') { E.drop(id); return after(ORIGID[id] ? 'Valeurs d’origine remises' : 'Véhicule supprimé', () => E.set(id, was)) }
   const c = num($('e-c').value), nom = v ? v.nom : clean($('e-nom').value), bad = m => { $('e-err').textContent = m };
   if (nom.length < 2) return bad('Entre le nom du véhicule.'); if (c < 3) return bad('Entre le prix de vente conseillé.');
   if (!v) { id = plain(nom).replace(/ /g, '-').replace(/[^a-z0-9.\-]/g, ''); if (byId[id]) return bad(`${byId[id].nom} est déjà sur le site.`) }
-  const d = {c:String(c)}; if (num($('e-mx').value)) d.mx = String(num($('e-mx').value)); for (const k in STATS) { const x = num($('e-' + k).value); if (x) d[k] = x } if (!ORIGID[id]) Object.assign(d, {neuf:1, nom, r:v ? v.r : $('e-r').value, t:v ? v.t : +$('e-t').value}, W.pic ? {pic:W.pic} : was?.ph ? {ph:was.ph} : {});
+  const d = {c:String(c)}; if (num($('e-mx').value)) d.mx = String(num($('e-mx').value)); for (const k in STATS) { const x = num($('e-' + k).value); if (x) d[k] = x } if (!ORIGID[id]) Object.assign(d, {neuf:1, nom, r:v ? v.r : $('e-r').value, t:v ? v.t : +$('e-t').value}, fiche2(v, W.pic, $('e-vn').value, W.noms, was));
   if (TEAM) { if (await b.put(d, v ? `${nom} corrigé pour tout le monde` : `${nom} ajouté pour tout le monde`) && !v && byId[id]) go(slug(byId[id])); return }
   E.set(id, d); after(v ? `${nom} corrigé` : `${nom} ajouté`, () => was ? E.set(id, was) : E.drop(id)); if (!v) go(slug(byId[id]));
 });
@@ -571,7 +608,7 @@ if (TEAM) {
       if (d) { for (const k of ['c', 'mx', ...Object.keys(STATS)]) if (num(d[k])) row[k] = num(d[k]); if (d.neuf) Object.assign(row, {neuf:1, nom:clean(d.nom), r:d.r, t:+d.t}); if (d.neuf && d.ph) row.ph = d.ph }
       else { row.x = true; const v = byId[id]; if (v) row.nom = v.nom }
       const put = (row, more) => send(url('', 'auth=' + t), {method:'PATCH', body:JSON.stringify({[`prix/${key(id)}`]:{...row, h}, [`histo/${key(id)}/${h}`]:row, ...more})});
-      if (d?.neuf && d.pic) try { await put({...row, ph:h}, {[`photos/${h}`]:d.pic}); PIX[h] = d.pic } catch (e) { if (e.code !== 401 && e.code !== 403) throw e; await put(row); setTimeout(() => toast('Enregistré sans la photo : les règles de la base ne sont pas à jour'), 50) }
+      if (d?.neuf && d.pic) try { await put({...row, ph:h}, {[`photos/${h}`]:d.pic}); const o = IA.sort(d.pic); PIX[h] = o.pic; META[h] = o.m } catch (e) { if (e.code !== 401 && e.code !== 403) throw e; await put(row); setTimeout(() => toast('Enregistré sans la photo : les règles de la base ne sont pas à jour'), 50) }
       else await put(row);
       await pull(); return '';
     } catch (e) { if (e.code === 401 || e.code === 403) { try { await send(url('membres/' + A.uid, 'auth=' + A.id), {}) } catch {} A.ok = 0; team.me = null; keep(); panel(); return 'Modification refusée. Le code d’équipe a peut-être changé : ferme cette fenêtre et entre le nouveau.' }
@@ -588,7 +625,7 @@ if (TEAM) {
   const busy = new Set();
   pix = async () => { let got = 0; for (const v of cars.filter(v => v.neuf && v.ph && !PIX[v.ph] && !busy.has(v.ph))) { busy.add(v.ph);
     try { const k = new URL('photo-' + v.ph, location.href.split('#')[0].split('?')[0]).href, c = await self.caches?.open('photos-partagees').catch(() => null); let d = await (await c?.match(k))?.text();
-      if (!d) { d = await send(url('photos/' + v.ph), {}); if (d) await c?.put(k, new Response(d)) } if (/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(d)) { PIX[v.ph] = d; got = 1 } } catch { busy.delete(v.ph) } }
+      if (!d) { d = await send(url('photos/' + v.ph), {}); if (d) await c?.put(k, new Response(d)) } if (/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(d)) { const o = IA.sort(d); META[v.ph] = o.m; PIX[v.ph] = o.m ? o.pic : await IA.repare(o.pic).catch(() => o.pic); got = 1 } } catch { busy.delete(v.ph) } }
     if (got) { refresh(); if (cur && !cur.g && cur.v.neuf && byId[cur.v.id] && !F.contains(document.activeElement?.closest('input'))) open(byId[cur.v.id]) } };
   // historique d'une fiche
   const J = $('histo'), what = e => e.x ? (e.neuf || !e.nom ? 'Retiré' : 'Valeurs d’origine') : `Conseillé ${f(num(e.c))}`;
@@ -663,7 +700,8 @@ S.of = {...D0.of, ...S.of}; S.bu = {...D0.bu, ...S.bu}; $('bu-b').value = S.bu.b
 const look = t => { document.documentElement.dataset.theme = t; $$('meta[name=theme-color]').forEach(m => { m.content = t === 'dark' ? '#08080b' : '#ffffff'; m.removeAttribute('media') }); $$('#look button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)) };
 look(S.look === 'light' ? 'light' : 'dark'); $('look').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.look = b.dataset.t; save(); look(S.look) } });
 const refresh = () => { compose(); records(); brands(); names(); rules(); filters(); list(); cmp(); badges(); if (!$('gar').contains(document.activeElement)) garage(); if (base === 'offre') offer(); if (base === 'budget') budget() };
-refresh(); route(); connect(); team.start?.();
+const depuis = location.hash === '#partage'; if (depuis) history.replaceState(null, '', location.pathname);
+refresh(); route(); connect(); team.start?.(); if (depuis) partage();
 $('nav').addEventListener('click', e => { const a = e.target.closest('a'); if (a && a.dataset.v === view && !F.open) scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}) });
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({S, y: scrollY}));
 hot?.ready?.(d => { if (d?.S) { S = {...S, ...d.S}; filters(); list(); badges(); if (view === 'comparer') cmp(); if (d.y && !F.open) scrollTo(0, d.y) } });

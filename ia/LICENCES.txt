@@ -1,0 +1,3 @@
+photo.onnx : U²-Net (Xuebin Qin et al., Apache 2.0), version allégée distribuée par le projet rembg (MIT)
+nom.onnx : TinyCLIP ViT-40M/32 (Microsoft, MIT), partie image, allégée
+ort* : ONNX Runtime Web (Microsoft, MIT)
