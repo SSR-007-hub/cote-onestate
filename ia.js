@@ -3,15 +3,18 @@ window.IA = (() => {
   const DIR = new URL('ia/', document.currentScript.src).href, LW = 760, LH = 352, att = {}; let W, n = 0, suivi = () => {}, T, fin;
   const toile = (w, h) => Object.assign(document.createElement('canvas'), {width:Math.max(1, Math.round(w)), height:Math.max(1, Math.round(h))}), cx = c => c.getContext('2d', {willReadFrequently:true});
   const stop = () => { W?.terminate(); W = null; for (const k in att) { att[k][1](Error('stop')); delete att[k] } };
-  const part = {}; const travail = () => { if (W) return W; W = new Worker(DIR + 'travail.js'); W.onerror = stop;
+  const part = {}; const travail = () => { if (W) return W; W = new Worker(DIR + 'travail.js?v=2'); W.onerror = stop;
     W.onmessage = ({data:d}) => { if (d.f) { part[d.f] = d; const L = Object.values(part); return suivi(L.reduce((t, x) => t + x.n, 0) / 1e6) } const a = att[d.id]; if (!a) return; delete att[d.id]; d.err ? a[1](Error(d.err)) : a[0](d.y) }; return W };
   const calcule = (f, x, dims) => new Promise((ok, no) => { clearTimeout(fin); fin = setTimeout(() => { if (!Object.keys(att).length) stop() }, 12e4); const id = ++n; att[id] = [ok, no]; travail().postMessage({id, f, x, dims}, x ? [x.buffer] : []) });
   const table = () => T ??= Promise.all([fetch(DIR + 'noms.json').then(r => r.json()), fetch(DIR + 'noms.bin').then(r => r.arrayBuffer())]).then(([j, b]) => ({...j, t:new Int8Array(b)})).catch(e => { T = null; throw e });
+  // grand modèle, puis le petit si le téléphone n'y arrive pas
+  let leger = false; const delai = (p, t) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('trop long')), t))]);
+  const contour = async x => { const d = [1, 3, 320, 320]; if (!leger) try { return await delai(calcule('photo.onnx', x.slice(), d), 18e4) } catch (e) { console.warn('grand modèle', e); leger = true; stop() } return calcule('petit.onnx', x, d) };
   // masque de la voiture, à la taille du morceau
   const masque = async c => {
     const s = toile(320, 320), g = cx(s); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, 320, 320); const p = g.getImageData(0, 0, 320, 320).data, N = 102400, x = new Float32Array(3 * N); let M = 1; for (let i = 0; i < p.length; i++) if (i % 4 < 3 && p[i] > M) M = p[i];
     const lut = Float32Array.from({length:256}, (_, v) => Math.min(1, v / M) ** .6), mo = [.485, .456, .406], et = [.229, .224, .225]; for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) x[k * N + i] = (lut[p[i * 4 + k]] - mo[k]) / et[k];
-    const y = await calcule('photo.onnx', x, [1, 3, 320, 320]); let lo = 1, hi = 0; for (let i = 0; i < N; i++) { lo = Math.min(lo, y[i]); hi = Math.max(hi, y[i]) } if (hi - lo < .3) throw Error('vide');
+    const y = await contour(x); let lo = 1, hi = 0; for (let i = 0; i < N; i++) { lo = Math.min(lo, y[i]); hi = Math.max(hi, y[i]) } if (hi - lo < .3) throw Error('vide');
     const a = Float32Array.from({length:N}, (_, i) => (y[i] - lo) / (hi - lo)), id = new Int32Array(N); let gros = 0, bn = 0, q = 0; // garde le plus grand morceau
     for (let i = 0; i < N; i++) if (a[i] > .35 && !id[i]) { q++; const st = [i]; id[i] = q; let m = 0; while (st.length) { const k = st.pop(), X = k % 320; m++; for (const z of [X ? k - 1 : -1, X < 319 ? k + 1 : -1, k - 320, k + 320]) if (z >= 0 && z < N && a[z] > .35 && !id[z]) { id[z] = q; st.push(z) } } if (m > bn) { bn = m; gros = q } }
     // bouche les petits trous (prises d'air, calandre), dont le fond sombre est la vraie couleur
@@ -52,5 +55,7 @@ window.IA = (() => {
   const MARQUE = 'CAR1{', range = (u, m) => { const [t, b] = u.split(','), txt = unescape(encodeURIComponent('CAR1' + JSON.stringify(m))); return t + ',' + btoa(atob(b) + txt) };
   const sort = u => { const [t, b] = u.split(','), s = atob(b), i = s.lastIndexOf(MARQUE); if (i < 0) return {pic:u, m:null}; try { return {pic:t + ',' + btoa(s.slice(0, i)), m:JSON.parse(decodeURIComponent(escape(s.slice(i + 4))))} } catch { return {pic:u, m:null} } };
   const VIDE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-  return {voiture, repare, range, sort, stop, VIDE, prepare:() => { table().catch(() => {}); for (const f of ['photo.onnx', 'ort-wasm-simd-threaded.wasm', 'nom.onnx']) calcule(f).catch(() => {}) }};
+  // vrai nom d'une photo déjà enregistrée, seulement si le modèle est déjà sur l'appareil
+  const relit = async (u, nom) => { if (!await (await caches.open('ia-1')).match(DIR + 'nom.onnx')) return null; const i = new Image(); i.src = u; await i.decode(); const o = toile(i.width, i.height); cx(o).drawImage(i, 0, 0); return reconnait(o, nom) };
+  return {voiture, relit, repare, range, sort, stop, VIDE, prepare:() => { table().catch(() => {}); for (const f of ['photo.onnx', 'ort-wasm-simd-threaded.wasm', 'nom.onnx']) calcule(f).catch(() => {}) }};
 })();

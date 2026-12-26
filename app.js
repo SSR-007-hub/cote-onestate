@@ -488,7 +488,7 @@ W.addEventListener('change', async e => {
   if (o.zone && window.IA && (!v || v.neuf) && !other) { $('e-lu').insertAdjacentHTML('afterend', '<p class="note load" id="e-ia" role="status"></p>'); const tell = t => { const el = $('e-ia'); if (el) { el.textContent = t; el.hidden = !t } };
     if (innerWidth < 900) LIRE.stop(); const vn0 = $('e-vn').value;
     W.wait = IA.voiture(o.zone, v ? v.nom : $('e-nom').value, tell).then(({pic, noms}) => { if (form.isConnected === false || form !== W.firstElementChild) return; W.wait = null; W.noms = noms; if (noms[0] && $('e-vn').value === vn0) $('e-vn').value = noms[0].n;
-      if (!pic) { tell('Je n’ai pas réussi à détourer la voiture. Vérifie ta connexion et choisis la capture à nouveau.'); return } W.pic = pic; $('e-ia').insertAdjacentHTML('afterend', `<div class="stage" id="e-pic"><img src="${pic}" width="760" height="352" alt="Photo du véhicule"></div>`); const paint = () => { const k = v ? v.r : $('e-r').value; $('e-pic').style = col(k); $('e-pic').dataset.r = k }; paint(); $('e-r')?.addEventListener('change', paint) }) }
+      if (!pic) { tell(''); $('e-err').textContent = 'La photo n’a pas pu être détourée. Vérifie ta connexion et choisis la capture à nouveau.'; return } W.pic = pic; $('e-ia').insertAdjacentHTML('afterend', `<div class="stage" id="e-pic"><img src="${pic}" width="760" height="352" alt="Photo du véhicule"></div>`); const paint = () => { const k = v ? v.r : $('e-r').value; $('e-pic').style = col(k); $('e-pic').dataset.r = k }; paint(); $('e-r')?.addEventListener('change', paint) }) }
   $('e-lu').scrollIntoView({block:'nearest'});
 });
 const lot = async files => {
@@ -499,7 +499,7 @@ const lot = async files => {
   for (const [i, file] of files.entries()) { st(`Lecture de la capture ${i + 1} sur ${files.length}…`); let o; try { o = await LIRE.lire(file) } catch (e) { L.push({txt:e.message === 'ecran' ? 'Ce n’est pas l’écran de vente en entier.' : 'La lecture n’a pas marché.'}); draw(); continue } if (!vit()) return;
     const n = {}; for (const x of o.noms) n[x] = (n[x] || 0) + 1; const names = Object.keys(n).sort((a, b) => n[b] - n[a]), v = names.map(x => cars.find(v => same(v.nom) === same(x))).find(Boolean), nom = v ? v.nom : names[0] ? clean(tidy(names[0])) : '';
     const r = v ? v.r : o.r, full = nom && o.c && r && o.sure, usual = v ? v.max / v.min : MULT[r], d = {c:String(o.c), r, t:v ? v.t : o.t, nom}; if (o.mx && Math.round(o.c / 3 * usual) !== o.mx) d.mx = String(o.mx); for (const k in STATS) if (o[k] || v?.[k]) d[k] = o[k] || v[k];
-    const dup = L.find(x => x.nom === nom && x.ok), idem = v && v.c === o.c && (!v.neuf || PIX[v.ph]), txt = !full ? 'Lecture incomplète : ajoute-le seul pour vérifier.' : dup ? 'Déjà dans cette liste.' : idem ? 'Déjà à jour.' : v ? v.c === o.c ? 'La photo sera refaite.' : `${f(v.c)} devient ${f(o.c)}` : `Nouveau, ${f(o.c)}`;
+    const dup = L.find(x => x.nom === nom && x.ok), idem = v && v.c === o.c && (!v.neuf || (PIX[v.ph] && META[v.ph] && !META[v.ph].auto && !META[v.ph].vide)), txt = !full ? 'Lecture incomplète : ajoute-le seul pour vérifier.' : dup ? 'Déjà dans cette liste.' : idem ? 'Déjà à jour.' : v ? v.c === o.c ? 'La photo sera refaite.' : `${f(v.c)} devient ${f(o.c)}` : `Nouveau, ${f(o.c)}`;
     const ok = !!full && !dup; L.push({nom, v, d, txt, ok, on:ok && !idem, zone:ok && (!v || v.neuf) ? o.zone : null}); draw() }
   if (innerWidth < 900) LIRE.stop(); const Z = L.filter(x => x.zone && x.on); for (const [i, x] of Z.entries()) { const o = await IA.voiture(x.zone, x.nom, t => st(t ? `Photo ${i + 1} sur ${Z.length}. ${t}` : '')); x.zone = null; if (!vit()) return; x.pic = o.pic; x.noms = o.noms; if (o.noms[0]) x.txt += `, ${o.noms[0].n}`; draw() }
   st('Vérifie les prix, puis enregistre.'); $('l-ok').disabled = !L.some(x => x.on); $('l-li').onchange = e => { L[e.target.dataset.i].on = e.target.checked; const n = L.filter(x => x.on).length; $('l-ok').disabled = !n; $('l-ok').textContent = n ? `Enregistrer ${pl(n, 'véhicule')}` : 'Rien à enregistrer' };
@@ -623,9 +623,12 @@ if (TEAM) {
   $('t-ok').addEventListener('click', ok); Q.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); ok() } });
   // photos partagées : téléchargées une fois, puis gardées sur l'appareil
   const busy = new Set();
+  const NOMS = 'cote-onestate-noms'; let vus = {}; try { vus = JSON.parse(localStorage.getItem(NOMS)) || {} } catch {} let relire = 0;
+  const retrouve = async () => { if (relire || document.querySelector('dialog[open]')) return; relire = 1; let got = 0; try { for (const v of cars.filter(v => v.neuf && PIX[v.ph] && !META[v.ph] && !MODELES[v.id] && !vus[v.ph])) { const L = await IA.relit(PIX[v.ph], v.nom); if (!L) break; vus[v.ph] = {n:L[0].n, w:L.slice(0, 3).map(x => `${x.n} ${x.w}`).join(' '), auto:1}; META[v.ph] = vus[v.ph]; got = 1 } if (got) { localStorage.setItem(NOMS, JSON.stringify(vus)); IA.stop(); refresh() } } catch {} relire = 0 };
+  setInterval(retrouve, 2e4);
   pix = async () => { let got = 0; for (const v of cars.filter(v => v.neuf && v.ph && !PIX[v.ph] && !busy.has(v.ph))) { busy.add(v.ph);
     try { const k = new URL('photo-' + v.ph, location.href.split('#')[0].split('?')[0]).href, c = await self.caches?.open('photos-partagees').catch(() => null); let d = await (await c?.match(k))?.text();
-      if (!d) { d = await send(url('photos/' + v.ph), {}); if (d) await c?.put(k, new Response(d)) } if (/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(d)) { const o = IA.sort(d); META[v.ph] = o.m; PIX[v.ph] = o.m ? o.pic : await IA.repare(o.pic).catch(() => o.pic); got = 1 } } catch { busy.delete(v.ph) } }
+      if (!d) { d = await send(url('photos/' + v.ph), {}); if (d) await c?.put(k, new Response(d)) } if (/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(d)) { const o = IA.sort(d); META[v.ph] = o.m || vus[v.ph]; PIX[v.ph] = o.m ? o.pic : await IA.repare(o.pic).catch(() => o.pic); got = 1 } } catch { busy.delete(v.ph) } }
     if (got) { refresh(); if (cur && !cur.g && cur.v.neuf && byId[cur.v.id] && !F.contains(document.activeElement?.closest('input'))) open(byId[cur.v.id]) } };
   // historique d'une fiche
   const J = $('histo'), what = e => e.x ? (e.neuf || !e.nom ? 'Retiré' : 'Valeurs d’origine') : `Conseillé ${f(num(e.c))}`;

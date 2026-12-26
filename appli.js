@@ -10,5 +10,13 @@ $('inst-ok').addEventListener('click', async () => { if (!ask) return; ask.promp
 $('inst-x').addEventListener('click', () => { $('inst').hidden = true; try { localStorage.setItem(KEY, '1') } catch {} });
 addEventListener('appinstalled', () => { $('inst').hidden = true });
 navigator.storage?.persist?.().catch(() => {});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage('images')).catch(() => {});
+// mise à jour toute seule : à l'ouverture, au retour sur l'appli, et toutes les 10 minutes
+const VER = 'fcdf92baf1'; $('maj').hidden = false; $('maj-t').textContent = 'Version du 26 déc., 09:12. Elle se met à jour toute seule.';
+const neuve = async () => { try { const r = await fetch('version.json?' + Date.now(), {cache:'no-store'}), {v} = await r.json(); return v && v !== VER ? v : '' } catch { return '' } };
+const libre = () => !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+const recharge = async () => { try { for (const k of await caches.keys()) if (k.startsWith('core-')) await caches.delete(k); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister() } catch {} location.reload() };
+const verifie = async () => { const v = await neuve(); if (!v || !libre()) return; let deja; try { deja = sessionStorage.getItem('maj'); sessionStorage.setItem('maj', v) } catch {} if (deja !== v) recharge() };
+setTimeout(verifie, 1500); setInterval(verifie, 6e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) verifie() }); addEventListener('pageshow', e => { if (e.persisted) verifie() });
+$('maj-ok').addEventListener('click', () => { $('maj-ok').disabled = true; $('maj-ok').textContent = 'Mise à jour…'; recharge() });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage('images')).catch(() => {});
 }
